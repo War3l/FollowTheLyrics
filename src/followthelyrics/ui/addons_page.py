@@ -21,6 +21,10 @@ from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtGui import QPolygonF
 from PyQt6.QtWidgets import QAbstractButton
+from PyQt6.QtWidgets import QCheckBox
+from PyQt6.QtWidgets import QDialog
+from PyQt6.QtWidgets import QDialogButtonBox
+from PyQt6.QtWidgets import QFormLayout
 from PyQt6.QtWidgets import QFileDialog
 from PyQt6.QtWidgets import QFrame
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
@@ -928,10 +932,61 @@ class AddonsPage:
             toggle.setChecked(info.enabled)
             toggle.toggled.connect(lambda on, i=info.id: self.toggle(i, on))
             line.addWidget(toggle)
+            if info.kind == "ftl" and self.app.addons.setting_definitions(
+                info.id
+            ):
+                configure = self.button("Configure")
+                configure.clicked.connect(
+                    lambda _=False, i=info.id: self.configure(i)
+                )
+                line.addWidget(configure)
             remove = self.button(i18n.tr("Retirer"))
             remove.clicked.connect(lambda _=False, i=info.id: self.remove(i))
             line.addWidget(remove)
             self.installed_lay.addWidget(row)
+
+    def configure(self, addon_id):
+        definitions = self.app.addons.setting_definitions(addon_id)
+        values = self.app.addons.get_settings(addon_id)
+        dialog = QDialog(self.installed.window())
+        dialog.setWindowTitle("Add-on settings")
+        layout = QVBoxLayout(dialog)
+        fields = QFormLayout()
+        widgets_by_key = {}
+        for item in definitions:
+            key = item["key"]
+            if item["type"] == "boolean":
+                field = QCheckBox()
+                field.setChecked(values[key])
+            else:
+                field = QLineEdit(values[key])
+                field.setMaxLength(2048)
+            fields.addRow(item.get("label") or key, field)
+            widgets_by_key[key] = field
+        layout.addLayout(fields)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        changes = {}
+        for key, field in widgets_by_key.items():
+            changes[key] = (
+                field.isChecked()
+                if isinstance(field, QCheckBox)
+                else field.text()
+            )
+        try:
+            self.app.addons.set_settings(addon_id, changes)
+        except Exception as exc:
+            logger.exception("Could not save add-on settings")
+            QMessageBox.warning(
+                self.installed.window(), "Add-on settings", str(exc)
+            )
 
     def toggle(self, addon_id, on):
         try:
