@@ -1,16 +1,16 @@
 {
   "id": "discord-presence",
   "name": "Discord Rich Presence",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "ftl",
   "api_version": 1,
   "entry": "addon.py",
   "author": "ValleryJS",
-  "description": "Shows the song you're listening to on your Discord profile, with a progress bar. Made by ValleryJS for FTL Cat's Edition, ported as an add-on.",
+  "description": "Shows \"Listening to FollowTheLyrics\" on your Discord profile with the album cover, the song, the artist, the album, a progress bar and a GitHub button. Made by ValleryJS, merged with the Discord status of FollowTheLyrics.",
   "listing": {
     "homepage": "https://war3l.github.io/FollowTheLyrics-Addons/#discord-presence",
-    "credits": "Code by ValleryJS (FTL Cat's Edition): https://github.com/ValleryJS/FollowTheLyrics-CE",
-    "instructions": "Discord must be open on this PC.",
+    "credits": "Original add-on by ValleryJS (FTL Cat's Edition): https://github.com/ValleryJS/FollowTheLyrics-CE. Merged with the Discord status of FollowTheLyrics by War3l.",
+    "instructions": "Discord must be open on this PC. The cover comes from your music player, or from iTunes when the player has none.",
     "image": "https://war3l.github.io/FollowTheLyrics-Addons/img/discord-presence.png",
     "images": [
       "https://war3l.github.io/FollowTheLyrics-Addons/img/discord-presence.png"

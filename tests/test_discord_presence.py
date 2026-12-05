@@ -1,33 +1,33 @@
+import importlib.util
 import json
 import struct
 import time
+from pathlib import Path
 
 import pytest
 
-from followthelyrics.playback import track
-from followthelyrics.system import discord_presence as dp
+ADDON = (
+    Path(__file__).parent.parent / "addons" / "discord-presence" / "addon.py"
+)
+spec = importlib.util.spec_from_file_location("discord_addon", ADDON)
+dp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(dp)
 
 
-def song(
-    playing=True,
-    position=30.0,
-    read_at=100.0,
-    duration=200.0,
-    title="Monte le son",
-):
-    return track.NowPlaying(
-        title=title,
-        artist="Encore une fois",
-        album="",
-        duration=duration,
-        position=position,
-        playing=playing,
-        app="spotify",
-        read_at=read_at,
-    )
+def song(playing=True, position=40.0, duration=200.0, title="Monte le son"):
+    return {
+        "title": title,
+        "artist": "Encore une fois",
+        "album": "Le disque",
+        "duration": duration,
+        "position": position,
+        "playing": playing,
+        "app": "spotify",
+        "key": "k",
+    }
 
 
-class FakeTransport:
+class FakePipe:
     def __init__(self):
         self.sent = []
         self.inbox = b""
@@ -52,45 +52,44 @@ class FakeTransport:
         self.closed = True
 
 
-def test_listening_shows_title_artist_and_progress():
-    activity = dp.build_activity(song(), True, wall=1000.0, mono=110.0)
+def test_listening_shows_cover_track_album_and_one_github_button():
+    activity = dp.build_activity(song(), "https://img.example/c.jpg", 1000.0)
 
     assert activity["type"] == dp.LISTENING
     assert activity["details"] == "Monte le son"
     assert activity["state"] == "Encore une fois"
     assert activity["timestamps"] == {"start": 960_000, "end": 1_160_000}
-    assert [b["url"] for b in activity["buttons"]] == [
-        dp.SITE_URL,
-        dp.GITHUB_URL,
-    ]
+    assert activity["assets"] == {
+        "large_image": "https://img.example/c.jpg",
+        "large_text": "Le disque",
+        "small_image": dp.LOGO_URL,
+        "small_text": dp.NAME,
+    }
+    assert activity["buttons"] == [{"label": "GitHub", "url": dp.GITHUB_URL}]
 
 
-def test_hiding_the_track_keeps_the_app_and_links():
-    activity = dp.build_activity(song(), False, wall=1000.0, mono=110.0)
+def test_no_cover_keeps_the_logo():
+    activity = dp.build_activity(song(), None, 1000.0)
 
-    assert activity["type"] == dp.PLAYING
-    assert "timestamps" not in activity
-    assert activity["details"] == "Lyrics over games"
-    assert len(activity["buttons"]) == 2
+    assert activity["assets"]["large_image"] == dp.LOGO_URL
 
 
-def test_paused_and_idle_states():
-    assert dp.build_activity(song(playing=False), True)["state"] == "Paused"
-    assert dp.build_activity(None, True)["state"] == "Waiting for music"
+def test_nothing_shown_when_paused_or_idle():
+    assert dp.build_activity(song(playing=False)) is None
+    assert dp.build_activity(None) is None
+    assert dp.build_activity(song(title="")) is None
 
 
 def test_long_titles_are_cut_for_discord():
-    activity = dp.build_activity(
-        song(title="x" * 300), True, wall=1000.0, mono=110.0
-    )
+    activity = dp.build_activity(song(title="x" * 300), None, 1000.0)
 
     assert len(activity["details"]) == dp.TEXT_MAX
 
 
 def test_small_clock_drift_does_not_resend():
-    a = dp.build_activity(song(), True, wall=1000.0, mono=110.0)
-    b = dp.build_activity(song(), True, wall=1001.0, mono=110.0)
-    c = dp.build_activity(song(), True, wall=1010.0, mono=110.0)
+    a = dp.build_activity(song(), None, 1000.0)
+    b = dp.build_activity(song(), None, 1001.0)
+    c = dp.build_activity(song(), None, 1010.0)
 
     assert dp.same_activity(a, b)
     assert not dp.same_activity(a, c)
@@ -108,15 +107,15 @@ def test_ipc_paths_per_platform():
 
 
 def test_handshake_then_activity_frames():
-    t = FakeTransport()
+    t = FakePipe()
     dp.handshake(t, "123")
-    dp.send_activity(t, {"details": "x"}, pid=42)
+    dp.send_activity(t, {"details": "x"})
 
     assert t.sent[0] == (0, {"v": 1, "client_id": "123"})
     op, payload = t.sent[1]
     assert op == 1
     assert payload["cmd"] == "SET_ACTIVITY"
-    assert payload["args"] == {"pid": 42, "activity": {"details": "x"}}
+    assert payload["args"]["activity"] == {"details": "x"}
 
 
 def wait_for(cond, timeout=3.0):
@@ -128,29 +127,26 @@ def wait_for(cond, timeout=3.0):
     return False
 
 
-def test_presence_sends_then_clears_when_turned_off(monkeypatch):
+def test_presence_sends_then_clears_on_pause(monkeypatch):
     monkeypatch.setattr(dp, "MIN_GAP", 0.0)
-    t = FakeTransport()
+    t = FakePipe()
 
     def connect(app_id):
         dp.handshake(t, app_id)
         return t
 
-    presence = dp.DiscordPresence(app_id="123", connect=connect)
-    presence.update(song(), True, True)
-    assert wait_for(lambda: any(op == 1 for op, _ in t.sent))
+    presence = dp.Presence("123", lambda m: None, connect=connect)
+    presence.find = lambda title, artist: None
+    presence.set_track(song())
+    assert wait_for(
+        lambda: any(
+            op == 1 and p["args"]["activity"] is not None for op, p in t.sent
+        )
+    )
 
-    presence.update(song(), False, True)
+    presence.set_track(song(playing=False))
     assert wait_for(lambda: t.sent[-1][1]["args"]["activity"] is None)
-    presence.stop()
-
-
-def test_nothing_happens_without_an_app_id():
-    presence = dp.DiscordPresence(app_id="")
-    presence.update(song(), True, True)
-
-    assert not presence.available
-    assert presence.thread is None
+    presence.shutdown()
 
 
 def itunes(*items):
@@ -188,45 +184,41 @@ def test_wrong_song_gives_no_cover():
     assert dp.find_cover("Monte le son", "Encore une fois", fetch) is None
 
 
-def test_cover_goes_big_and_logo_small():
-    base = dp.build_activity(song(), True, wall=1000.0, mono=110.0)
-
-    dressed = dp.with_cover(base, "https://img.example/c.jpg", "Album")
-
-    assert dressed["assets"] == {
-        "large_image": "https://img.example/c.jpg",
-        "large_text": "Album",
-        "small_image": dp.LOGO_URL,
-        "small_text": dp.NAME,
-    }
-    assert base["assets"]["large_image"] == dp.LOGO_URL
+def idle_presence():
+    presence = dp.Presence.__new__(dp.Presence)
+    presence.covers = {}
+    return presence
 
 
 def test_player_cover_url_is_used_without_lookup():
-    presence = dp.DiscordPresence(app_id="123")
+    presence = idle_presence()
     presence.find = lambda t, a: pytest.fail("no lookup expected")
 
-    url = presence.cover_for(("t", "a", "", "https://player.example/cover.jpg"))
+    track = dict(song(), art_url="https://player.example/cover.jpg")
 
-    assert url == "https://player.example/cover.jpg"
+    assert presence.cover_for(track) == "https://player.example/cover.jpg"
 
 
-def test_lookups_are_cached_and_failures_keep_the_logo():
+def test_lookups_are_cached_and_failures_retry():
     calls = []
-    presence = dp.DiscordPresence(app_id="123")
+    presence = idle_presence()
 
     def find(title, artist):
         calls.append(title)
         raise OSError("offline")
 
     presence.find = find
-    base = dp.build_activity(song(), True, wall=1000.0, mono=110.0)
-    dressed = presence.dressed(
-        base, ("Monte le son", "Encore une fois", "", "")
-    )
-
-    assert dressed["assets"]["large_image"] == dp.LOGO_URL
+    assert presence.cover_for(song()) is None
     presence.find = lambda t, a: calls.append(t) or "https://img.example/d.jpg"
-    presence.cover_for(("Monte le son", "Encore une fois", "", ""))
-    presence.cover_for(("Monte le son", "Encore une fois", "", ""))
+    presence.cover_for(song())
+    presence.cover_for(song())
     assert calls == ["Monte le son", "Monte le son"]
+
+
+def test_app_id_from_settings_or_default(tmp_path):
+    api = type("Api", (), {"data_dir": str(tmp_path)})()
+    assert dp.read_app_id(api) == dp.APP_ID
+    (tmp_path / "settings.json").write_text(
+        '{"client_id": "123456789012345678"}'
+    )
+    assert dp.read_app_id(api) == "123456789012345678"

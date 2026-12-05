@@ -31,7 +31,6 @@ from followthelyrics.playback import sites
 from followthelyrics.playback import worker
 from followthelyrics.system import certificates
 from followthelyrics.system import cyber_mod
-from followthelyrics.system import discord_presence
 from followthelyrics.system import game_bridge
 from followthelyrics.system import hotkeys
 from followthelyrics.system import install
@@ -129,11 +128,6 @@ class App:
         self.game_timer = QTimer()
         self.game_timer.timeout.connect(self.feed_game)
         self.game_timer.start(40)
-
-        self.presence = discord_presence.DiscordPresence()
-        self.presence_timer = QTimer()
-        self.presence_timer.timeout.connect(self.feed_presence)
-        self.presence_timer.start(2000)
 
         self.cfg["hotkeys"] = hotkeys.normalize(self.cfg.get("hotkeys"))
         self.hotkeys_failed = []
@@ -425,19 +419,35 @@ class App:
             return
         info = None
         if np is not None:
+            pos = float(np.position or 0.0)
+            if np.playing and np.read_at is not None:
+                pos += max(0.0, time.monotonic() - np.read_at) * float(
+                    np.speed or 1.0
+                )
             info = {
                 "title": np.title,
                 "artist": np.artist,
                 "album": np.album,
                 "duration": np.duration,
-                "position": np.position,
+                "position": pos,
                 "playing": np.playing,
                 "app": np.app,
                 "key": str(np.key),
+                "art_url": np.art_url,
             }
-        now = None if info is None else (info["key"], info["playing"])
-        if now != self.addon_track:
-            self.addon_track = now
+        last = self.addon_track
+        if info is None:
+            if last is not None:
+                self.addon_track = None
+                self.addons.emit("on_track", None)
+            return
+        now = (info["key"], info["playing"])
+        start = time.time() - info["position"]
+        seeked = (
+            info["playing"] and abs(start - last[2]) > 2.5 if last else False
+        )
+        if last is None or now != last[:2] or seeked:
+            self.addon_track = (*now, start)
             self.addons.emit("on_track", info)
 
     def w_lyrics(self, key, lines):
@@ -557,21 +567,9 @@ class App:
         self.overlay.apply_geometry()
         self.panel.refresh_screens()
 
-    def feed_presence(self):
-        try:
-            self.presence.update(
-                self.real_track,
-                bool(self.cfg.get("discord", True)),
-                bool(self.cfg.get("discord_track", True)),
-            )
-        except Exception:
-            logger.debug("feed_presence failed", exc_info=True)
-
     def set_cfg(self, key, value):
         self.cfg[key] = value
         settings.save_config(self.cfg)
-        if key in ("discord", "discord_track"):
-            self.feed_presence()
         o = self.overlay
         if key in ("scale", "screen"):
             o.apply_geometry()
@@ -800,9 +798,6 @@ class App:
         self.worker.stop()
         self.game_timer.stop()
         self.game_bridge.close()
-        self.presence_timer.stop()
-        self.presence.update(None, False, False)
-        self.presence.stop()
 
 
 INSTANCE_NAME = "LyricsOverlay-instance" + install.TEST_INSTANCE

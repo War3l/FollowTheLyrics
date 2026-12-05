@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import socket
@@ -5,187 +7,331 @@ import struct
 import sys
 import threading
 import time
+import unicodedata
+import urllib.parse
+import urllib.request
+import uuid
 
-CLIENT_ID = ""
+APP_ID = "1573301626469359647"
+NAME = "FollowTheLyrics"
+GITHUB_URL = "https://github.com/War3l/FollowTheLyrics"
+LOGO_URL = "https://war3l.github.io/FollowTheLyrics/img/logo.png"
+LISTENING = 2
+MIN_GAP = 4.0
+RETRY = 15.0
+DRIFT_MS = 2500
+TEXT_MAX = 128
 MAX_FRAME = 1_048_576
-LINK = "https://github.com/War3l/FollowTheLyrics/releases/latest"
+ITUNES_URL = "https://itunes.apple.com/search?"
+COVER_SIZE = "512x512bb"
+COVER_CACHE = 200
+COVER_TIMEOUT = 6
+LINUX_DIRS = (
+    "",
+    "app/com.discordapp.Discord",
+    "app/com.discordapp.DiscordCanary",
+    "snap.discord",
+    ".flatpak/dev.vencord.Vesktop/xdg-run",
+)
 
 _presence = None
-_api = None
 
 
-def frame(opcode, payload):
-    body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-    return struct.pack("<II", opcode, len(body)) + body
+def clip(text):
+    text = " ".join(str(text or "").split())
+    if len(text) < 2:
+        return None
+    return text[: TEXT_MAX - 1] + "…" if len(text) > TEXT_MAX else text
 
 
-def activity(track):
+def norm(text):
+    text = unicodedata.normalize("NFKD", str(text or "")).lower()
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def same_name(wanted, found):
+    a, b = norm(wanted), norm(found)
+    return bool(a and b and (a in b or b in a))
+
+
+def fetch_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": NAME})
+    with urllib.request.urlopen(req, timeout=COVER_TIMEOUT) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def find_cover(title, artist, fetch=fetch_json):
+    query = urllib.parse.urlencode(
+        {
+            "term": f"{artist} {title}".strip(),
+            "media": "music",
+            "entity": "song",
+            "limit": 8,
+        }
+    )
+    for item in fetch(ITUNES_URL + query).get("results") or []:
+        art = str(item.get("artworkUrl100") or "")
+        if not art.startswith("https://"):
+            continue
+        if same_name(title, item.get("trackName")) and same_name(
+            artist, item.get("artistName")
+        ):
+            return art.replace("100x100bb", COVER_SIZE)
+    return None
+
+
+def build_activity(track, cover=None, wall=None):
     if not track or not track.get("playing"):
         return None
-    out = {
-        "type": 2,
-        "details": str(track.get("title") or "Music")[:128],
-        "state": str(track.get("artist") or "Unknown artist")[:128],
-        "instance": False,
-        "buttons": [{"label": "Get FollowTheLyrics", "url": LINK}],
+    title = clip(track.get("title"))
+    if not title:
+        return None
+    wall = time.time() if wall is None else wall
+    activity = {
+        "type": LISTENING,
+        "details": title,
+        "buttons": [{"label": "GitHub", "url": GITHUB_URL}],
     }
+    artist = clip(track.get("artist"))
+    if artist:
+        activity["state"] = artist
+    start = int((wall - float(track.get("position") or 0)) * 1000)
+    stamps = {"start": start}
     duration = float(track.get("duration") or 0)
     if duration > 0:
-        start = time.time() - float(track.get("position") or 0)
-        out["timestamps"] = {
-            "start": int(start * 1000),
-            "end": int((start + duration) * 1000),
-        }
-    return out
+        stamps["end"] = start + int(duration * 1000)
+    activity["timestamps"] = stamps
+    activity["assets"] = {
+        "large_image": cover or LOGO_URL,
+        "large_text": clip(track.get("album")) or title,
+        "small_image": LOGO_URL,
+        "small_text": NAME,
+    }
+    return activity
 
 
-class DiscordIPC:
-    def __init__(self, stream, is_socket=False):
-        self.stream = stream
-        self.is_socket = is_socket
+def same_activity(a, b):
+    if a is None or b is None:
+        return a is b
+    if {k: v for k, v in a.items() if k != "timestamps"} != {
+        k: v for k, v in b.items() if k != "timestamps"
+    }:
+        return False
+    ta, tb = a.get("timestamps") or {}, b.get("timestamps") or {}
+    if set(ta) != set(tb):
+        return False
+    return all(abs(ta[k] - tb[k]) <= DRIFT_MS for k in ta)
 
-    def _read_exact(self, size):
-        chunks = []
-        while size:
-            part = (
-                self.stream.recv(size)
-                if self.is_socket
-                else self.stream.read(size)
-            )
-            if not part:
-                raise ConnectionError("Discord closed the connection")
-            chunks.append(part)
-            size -= len(part)
-        return b"".join(chunks)
 
-    def receive(self):
-        opcode, size = struct.unpack("<II", self._read_exact(8))
-        if size > MAX_FRAME:
-            raise ConnectionError("Invalid Discord response size")
-        payload = json.loads(self._read_exact(size))
-        if opcode == 2 or payload.get("evt") == "ERROR":
-            raise ConnectionError(f"Discord RPC rejected request: {payload}")
-        if opcode != 1:
-            raise ConnectionError(f"Unexpected Discord opcode: {opcode}")
-        return payload
+def frame(op, payload):
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    return struct.pack("<II", op, len(data)) + data
 
-    def write(self, opcode, payload):
-        data = frame(opcode, payload)
-        if self.is_socket:
-            self.stream.sendall(data)
+
+def candidate_paths(env=None, platform=None):
+    env = os.environ if env is None else env
+    platform = sys.platform if platform is None else platform
+    if platform == "win32":
+        return [rf"\\?\pipe\discord-ipc-{i}" for i in range(10)]
+    bases = []
+    for key in ("XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"):
+        value = env.get(key)
+        if value and value not in bases:
+            bases.append(value)
+    if "/tmp" not in bases:
+        bases.append("/tmp")
+    return [
+        os.path.join(base, sub, f"discord-ipc-{i}")
+        for base in bases
+        for sub in LINUX_DIRS
+        for i in range(10)
+    ]
+
+
+class Pipe:
+    def __init__(self, path):
+        self.path = path
+        self.handle = None
+        self.sock = None
+
+    def open(self):
+        if sys.platform == "win32":
+            self.handle = io.FileIO(self.path, "r+")
         else:
-            self.stream.write(data)
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.settimeout(5)
+            sock.connect(self.path)
+            self.sock = sock
 
-    def handshake(self, client_id):
-        self.write(0, {"v": 1, "client_id": client_id})
-        if self.receive().get("evt") != "READY":
-            raise ConnectionError("Discord did not acknowledge the handshake")
+    def write(self, data):
+        if self.handle is not None:
+            self.handle.write(data)
+        elif self.sock is not None:
+            self.sock.sendall(data)
 
-    def update(self, track):
-        nonce = os.urandom(8).hex()
-        self.write(
+    def read(self, size):
+        out = b""
+        while len(out) < size:
+            if self.handle is not None:
+                chunk = self.handle.read(size - len(out))
+            elif self.sock is not None:
+                chunk = self.sock.recv(size - len(out))
+            else:
+                chunk = b""
+            if not chunk:
+                raise ConnectionError("Discord closed the connection")
+            out += chunk
+        return out
+
+    def close(self):
+        for thing in (self.handle, self.sock):
+            if thing is not None:
+                with contextlib.suppress(OSError):
+                    thing.close()
+        self.handle = self.sock = None
+
+
+def read_frame(pipe):
+    op, size = struct.unpack("<II", pipe.read(8))
+    if size > MAX_FRAME:
+        raise ConnectionError("Discord sent a frame that is too big")
+    body = pipe.read(size) if size else b"{}"
+    return op, json.loads(body.decode("utf-8"))
+
+
+def handshake(pipe, app_id):
+    pipe.write(frame(0, {"v": 1, "client_id": app_id}))
+    op, reply = read_frame(pipe)
+    if op != 1 or reply.get("evt") != "READY":
+        raise ConnectionError(f"Discord refused the handshake: {reply}")
+
+
+def send_activity(pipe, activity):
+    nonce = uuid.uuid4().hex
+    pipe.write(
+        frame(
             1,
             {
                 "cmd": "SET_ACTIVITY",
-                "args": {"pid": os.getpid(), "activity": activity(track)},
+                "args": {"pid": os.getpid(), "activity": activity},
                 "nonce": nonce,
             },
         )
-        if self.receive().get("nonce") != nonce:
-            raise ConnectionError("Discord returned an unexpected response")
+    )
+    op, reply = read_frame(pipe)
+    if op == 2:
+        raise ConnectionError("Discord closed the connection")
+    if reply.get("evt") == "ERROR":
+        raise ValueError(str(reply.get("data")))
 
-    def close(self):
-        self.stream.close()
 
-
-def connect(client_id):
-    if sys.platform == "win32":
-        for index in range(10):
-            try:
-                stream = open(
-                    rf"\\.\pipe\discord-ipc-{index}", "r+b", buffering=0
-                )
-            except OSError:
-                continue
-            connection = DiscordIPC(stream)
-            try:
-                connection.handshake(client_id)
-                return connection
-            except Exception:
-                connection.close()
-                raise
-        raise ConnectionError("Discord desktop client not found")
-    bases = [
-        os.environ.get(key, "")
-        for key in ("XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP")
-    ]
-    bases.append("/tmp")
-    for base in filter(None, bases):
-        for index in range(10):
-            stream = socket.socket(socket.AF_UNIX)
-            stream.settimeout(2)
-            try:
-                stream.connect(os.path.join(base, f"discord-ipc-{index}"))
-                connection = DiscordIPC(stream, is_socket=True)
-                connection.handshake(client_id)
-                return connection
-            except OSError:
-                stream.close()
-            except Exception:
-                stream.close()
-                raise
-    raise ConnectionError("Discord desktop client not found")
+def connect(app_id):
+    for path in candidate_paths():
+        pipe = Pipe(path)
+        try:
+            pipe.open()
+        except OSError:
+            continue
+        try:
+            handshake(pipe, app_id)
+            return pipe
+        except (OSError, ValueError, ConnectionError):
+            pipe.close()
+    return None
 
 
 class Presence:
-    def __init__(self, client_id, log):
-        self.client_id = client_id
+    def __init__(self, app_id, log, connect=connect, clock=time.monotonic):
+        self.app_id = app_id
         self.log = log
+        self.connect = connect
+        self.clock = clock
+        self.find = find_cover
         self.lock = threading.Lock()
-        self.stop = threading.Event()
-        self.changed = threading.Event()
+        self.wake = threading.Event()
+        self.stopped = False
         self.track = None
+        self.covers = {}
         self.thread = threading.Thread(
-            target=self.run, daemon=True, name="ftl-discord-presence"
+            target=self.run, name="ftl-discord-presence", daemon=True
         )
         self.thread.start()
 
     def set_track(self, track):
         with self.lock:
-            self.track = track
-        self.changed.set()
+            self.track = dict(track) if track else None
+            if self.track is not None:
+                self.track["seen_at"] = time.time()
+        self.wake.set()
+
+    def cover_for(self, track):
+        art = str(track.get("art_url") or "")
+        if art.startswith("https://"):
+            return art
+        title, artist = str(track.get("title")), str(track.get("artist"))
+        key = (title.lower(), artist.lower())
+        if key not in self.covers:
+            try:
+                self.covers[key] = self.find(title, artist)
+            except (OSError, ValueError):
+                return None
+            if len(self.covers) > COVER_CACHE:
+                self.covers.pop(next(iter(self.covers)))
+        return self.covers[key]
+
+    def wanted(self):
+        with self.lock:
+            track = self.track
+        if not track or not track.get("playing"):
+            return None
+        return build_activity(track, self.cover_for(track), track["seen_at"])
 
     def run(self):
-        connection = None
-        while not self.stop.is_set():
-            with self.lock:
-                track = self.track
+        pipe = None
+        sent = None
+        last = -MIN_GAP
+        retry_at = 0.0
+        while not self.stopped:
+            self.wake.wait(timeout=RETRY)
+            self.wake.clear()
+            if self.stopped:
+                break
+            if pipe is None:
+                if self.clock() < retry_at:
+                    continue
+                pipe = self.connect(self.app_id)
+                if pipe is None:
+                    retry_at = self.clock() + RETRY
+                    continue
+                self.log("connected to Discord")
+                sent = False
+            activity = self.wanted()
+            if sent is not False and same_activity(sent, activity):
+                continue
+            wait = MIN_GAP - (self.clock() - last)
+            if wait > 0:
+                time.sleep(wait)
+                activity = self.wanted()
             try:
-                if connection is None:
-                    connection = connect(self.client_id)
-                    self.log("connected to Discord")
-                connection.update(track)
-            except (OSError, ConnectionError, ValueError) as exc:
+                send_activity(pipe, activity)
+                sent, last = activity, self.clock()
+            except (OSError, ValueError, ConnectionError) as exc:
                 self.log(f"Discord: {exc}")
-                if connection:
-                    connection.close()
-                    connection = None
-            self.changed.wait(15 if connection else 10)
-            self.changed.clear()
-        if connection:
-            try:
-                connection.update(None)
-            except (OSError, ConnectionError, ValueError):
-                pass
-            connection.close()
+                pipe.close()
+                pipe, sent = None, None
+                retry_at = self.clock() + RETRY
+        if pipe is not None:
+            with contextlib.suppress(Exception):
+                send_activity(pipe, None)
+            pipe.close()
 
     def shutdown(self):
-        self.stop.set()
-        self.changed.set()
-        self.thread.join(timeout=2)
+        self.stopped = True
+        self.wake.set()
+        self.thread.join(timeout=3)
 
 
-def read_client_id(api):
+def read_app_id(api):
     try:
         with open(
             os.path.join(api.data_dir, "settings.json"), encoding="utf-8"
@@ -193,18 +339,12 @@ def read_client_id(api):
             value = str(json.load(f).get("client_id", "")).strip()
     except (OSError, ValueError, AttributeError):
         value = ""
-    value = value or CLIENT_ID
-    return value if value.isdigit() and 16 <= len(value) <= 22 else ""
+    return value if value.isdigit() and 16 <= len(value) <= 22 else APP_ID
 
 
 def on_enable(api):
-    global _presence, _api
-    _api = api
-    client_id = read_client_id(api)
-    if not client_id:
-        api.log("no Discord application ID, add one in settings.json")
-        return
-    _presence = Presence(client_id, api.log)
+    global _presence
+    _presence = Presence(read_app_id(api), api.log)
 
 
 def on_track(track):
