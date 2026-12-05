@@ -207,7 +207,9 @@ def test_settings_are_saved_and_notified(tmp_path):
             },
         ],
     }
-    package = make_zip(tmp_path / "settings.zip", manifest, {"addon.py": source})
+    package = make_zip(
+        tmp_path / "settings.zip", manifest, {"addon.py": source}
+    )
     manager = AddonManager(tmp_path / "data")
     manager.install(package, enable=True)
     module = manager.modules["settings-addon"]
