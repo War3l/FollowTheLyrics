@@ -952,7 +952,7 @@ class AddonsPage:
         dialog.setWindowTitle("Add-on settings")
         layout = QVBoxLayout(dialog)
         fields = QFormLayout()
-        widgets_by_key = {}
+        widgets_by_key: dict[str, QCheckBox | QLineEdit] = {}
         for item in definitions:
             key = item["key"]
             if item["type"] == "boolean":
