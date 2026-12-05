@@ -266,10 +266,11 @@ def test_addon_callback_failures_do_not_stop_other_addons(tmp_path):
 
     p = Painter()
     m.prepare_lyrics([])
-    assert m.hud_active({}) is False
     m.render_hud(p, {})
     assert p.depth == 0
     assert "render" in m.errors["broken-addon"]
+    assert not m.get("broken-addon").enabled
+    assert not m.hud_active({})
     m.shutdown()
 
 
@@ -446,4 +447,71 @@ def test_custom_colour_settings_and_text_style(tmp_path):
     assert manager.get_settings("style-addon")["text_color"] == "#ff00ff"
     with pytest.raises(AddonError, match="Invalid colour"):
         manager.set_settings("style-addon", {"text_color": "pink"})
+    manager.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("callback", "action"),
+    [
+        ("on_text_style", "style"),
+        ("on_text_effects", "text"),
+        ("on_hud_active", "active"),
+        ("on_render_hud", "hud"),
+    ],
+)
+def test_drawing_failure_disables_addon_once(tmp_path, callback, action):
+    from PyQt6.QtGui import QBrush
+    from PyQt6.QtGui import QColor
+
+    manifest = {
+        "id": "crashing-render",
+        "name": "Crashing render",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+    }
+    source = (
+        "def " + callback + "(*args):\n"
+        "    with open(__file__ + '.count', 'a') as log:\n"
+        "        log.write('1')\n"
+        "    raise RuntimeError('drawing failed')\n"
+    )
+    manager = AddonManager(tmp_path / "data")
+    manager.install(
+        make_zip(tmp_path / "crashing.zip", manifest, {"addon.py": source}),
+        enable=True,
+    )
+
+    class Painter:
+        def __init__(self):
+            self.depth = 0
+
+        def save(self):
+            self.depth += 1
+
+        def restore(self):
+            self.depth -= 1
+
+    painter = Painter()
+
+    def draw():
+        if action == "style":
+            manager.text_style(QBrush(QColor("white")), 1.0)
+        elif action == "text":
+            manager.render_text_effects(painter, None)
+        elif action == "active":
+            manager.hud_active({})
+        else:
+            manager.render_hud(painter, {})
+
+    draw()
+    assert manager.get("crashing-render").enabled is False
+    assert manager.errors["crashing-render"] == "drawing failed"
+    assert painter.depth == 0
+    draw()
+    count = manager.root / "crashing-render" / "addon.py.count"
+    assert count.read_text() == "1"
+    restarted = AddonManager(tmp_path / "data")
+    assert restarted.get("crashing-render").enabled is False
+    restarted.shutdown()
     manager.shutdown()

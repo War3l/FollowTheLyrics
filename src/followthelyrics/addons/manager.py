@@ -554,6 +554,13 @@ class AddonManager:
                         "Add-on %s failed preparing lyrics", addon_id
                     )
 
+    def _stop_failed_render(self, addon_id: str, exc: Exception) -> None:
+        try:
+            self.disable(addon_id)
+        except Exception:
+            logger.exception("Could not disable failed add-on %s", addon_id)
+        self.errors[addon_id] = str(exc)
+
     def text_style(self, brush, glow):
         for addon_id, module in list(self.modules.items()):
             callback = getattr(module, "on_text_style", None)
@@ -572,8 +579,8 @@ class AddonManager:
                     raise ValueError("Invalid text style")
                 brush, glow = new_brush, float(new_glow)
             except Exception as exc:
-                self.errors[addon_id] = str(exc)
                 logger.exception("Add-on %s failed styling text", addon_id)
+                self._stop_failed_render(addon_id, exc)
         return brush, glow
 
     def render_text_effects(self, painter, path) -> None:
@@ -584,10 +591,10 @@ class AddonManager:
                 try:
                     callback(painter, path)
                 except Exception as exc:
-                    self.errors[addon_id] = str(exc)
                     logger.exception(
                         "Add-on %s failed rendering text", addon_id
                     )
+                    self._stop_failed_render(addon_id, exc)
                 finally:
                     painter.restore()
 
@@ -599,8 +606,8 @@ class AddonManager:
                 try:
                     active = bool(callback(context)) or active
                 except Exception as exc:
-                    self.errors[addon_id] = str(exc)
                     logger.exception("Add-on %s failed checking HUD", addon_id)
+                    self._stop_failed_render(addon_id, exc)
         return active
 
     def render_hud(self, painter, context: dict) -> None:
@@ -611,8 +618,8 @@ class AddonManager:
                 try:
                     callback(painter, context)
                 except Exception as exc:
-                    self.errors[addon_id] = str(exc)
                     logger.exception("Add-on %s failed rendering HUD", addon_id)
+                    self._stop_failed_render(addon_id, exc)
                 finally:
                     painter.restore()
 
