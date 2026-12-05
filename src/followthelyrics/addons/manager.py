@@ -20,7 +20,7 @@ ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{1,63}\Z")
 MAX_ARCHIVE_BYTES = 80 * 1024 * 1024
 MAX_EXPANDED_BYTES = 160 * 1024 * 1024
 EVENTS = ("on_track", "on_lyrics")
-SETTING_KEY = re.compile(r"[a-z][a-z0-9_]{0,63}\\Z")
+SETTING_KEY = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 MAX_SETTINGS = 30
 
 
