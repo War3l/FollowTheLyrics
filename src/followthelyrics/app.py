@@ -181,8 +181,9 @@ class App:
             self.panel.refresh_brand_logo()
         if hasattr(self, "tray"):
             self.tray.setIcon(icon)
-        if getattr(self, "welcome", None) is not None:
-            self.welcome.setWindowIcon(icon)
+        popup = getattr(self, "welcome", None)
+        if popup is not None:
+            popup.setWindowIcon(icon)
 
     def setup_updates(self, updated):
         self.update_info = None
