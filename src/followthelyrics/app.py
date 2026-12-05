@@ -20,6 +20,7 @@ from followthelyrics import diagnostics
 from followthelyrics import i18n
 from followthelyrics import logs
 from followthelyrics import version
+from followthelyrics.addons.manager import AddonManager
 from followthelyrics.config import games
 from followthelyrics.config import settings
 from followthelyrics.lyrics import demo_song
@@ -67,11 +68,15 @@ class App:
         self.exclusive_tip = ""
         self.game_bridge = game_bridge.GameBridge()
         self.cyber = None
-        if cyber_mod.enabled():
+        self.addons = AddonManager(settings.DATA_DIR, version.current())
+        self.addon_track = None
+        cyber_files = self.addons.integration_dir("cyberpunk-2077")
+        if cyber_mod.enabled() or cyber_files is not None:
             self.cyber = cyber_mod.CyberLink(
                 self.cfg,
                 self.game_bridge,
                 lambda: settings.save_config(self.cfg),
+                bundle=cyber_files,
             )
         self.check_profile()
 
@@ -362,6 +367,7 @@ class App:
 
     def w_track(self, np):
         self.real_track = np
+        self.tell_addons(np)
         if self.audio:
             self.audio.music_playing = bool(np and np.playing)
         if self.demo:
@@ -401,8 +407,37 @@ class App:
         settings.save_config(self.cfg)
         self.worker.blocked = set(blocked)
 
+    def tell_addons(self, np):
+        if not self.addons.modules:
+            return
+        info = None
+        if np is not None:
+            info = {
+                "title": np.title,
+                "artist": np.artist,
+                "album": np.album,
+                "duration": np.duration,
+                "position": np.position,
+                "playing": np.playing,
+                "app": np.app,
+                "key": str(np.key),
+            }
+        now = None if info is None else (info["key"], info["playing"])
+        if now != self.addon_track:
+            self.addon_track = now
+            self.addons.emit("on_track", info)
+
     def w_lyrics(self, key, lines):
         self.store_lyrics[key] = lines
+        if self.addons.modules:
+            self.addons.emit(
+                "on_lyrics",
+                str(key),
+                [
+                    {"time": ln.time, "text": ln.text, "end": ln.end}
+                    for ln in lines or []
+                ],
+            )
         if not self.demo:
             self.overlay.on_lyrics(key, lines)
 
@@ -705,8 +740,19 @@ class App:
         self.panel.close()
         self.app.quit()
 
+    def restart(self):
+        if settings.FROZEN:
+            argv = [sys.executable]
+        else:
+            argv = [sys.executable, "-m", "followthelyrics"]
+        self.desktop.session.spawn_detached(
+            argv, os.path.dirname(sys.executable), startup.child_environment()
+        )
+        self.quit()
+
     def cleanup(self):
         self.quitting = True
+        self.addons.shutdown()
         self.tray.hide()
         self.overlay.remove_foreground_hook()
         if self.audio:

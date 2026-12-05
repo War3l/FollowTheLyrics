@@ -297,6 +297,12 @@ def draw_icon(p, name, rect, color, width=1.7):
         path.lineTo(10.4, 8.6)
         path.closeSubpath()
         p.drawPath(path)
+    elif name == "addons":
+        p.drawRoundedRect(QRectF(2.5, 2.5, 6.5, 6.5), 1.6, 1.6)
+        p.drawRoundedRect(QRectF(11, 11, 6.5, 6.5), 1.6, 1.6)
+        p.drawRoundedRect(QRectF(2.5, 11, 6.5, 6.5), 1.6, 1.6)
+        p.drawLine(QPointF(14.25, 2.8), QPointF(14.25, 8.7))
+        p.drawLine(QPointF(11.3, 5.75), QPointF(17.2, 5.75))
     elif name == "sliders":
         for y, x in ((5, 7), (10, 13), (15, 8.5)):
             p.drawLine(QPointF(2.8, y), QPointF(x - 2.6, y))

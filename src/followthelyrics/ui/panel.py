@@ -38,8 +38,8 @@ from followthelyrics import version
 from followthelyrics.config import settings
 from followthelyrics.desktop import ports
 from followthelyrics.playback import sites
-from followthelyrics.system import cyber_mod
 from followthelyrics.system import hotkeys
+from followthelyrics.ui import addons_page
 from followthelyrics.ui import cyber_page
 from followthelyrics.ui import logos
 from followthelyrics.ui import widgets
@@ -106,17 +106,23 @@ PAGES = [
         "Démarrage, mises à jour, à propos.",
     ),
 ]
-if cyber_mod.enabled():
-    PAGES.insert(
-        5,
-        (
-            "cyber",
-            "Cyber",
-            "cyber",
-            settings.CYBER_NAME,
-            "Le mod Cyberpunk, réglé d'ici pendant que tu joues.",
-        ),
-    )
+PAGES.insert(
+    6,
+    (
+        "addons",
+        "Add-ons",
+        "addons",
+        "Add-ons",
+        "Ajoute des jeux et des fonctions à l'appli.",
+    ),
+)
+CYBER_PAGE = (
+    "cyber",
+    "Cyberpunk 2077",
+    "cyber",
+    settings.CYBER_NAME if settings.CYBER else "Cyberpunk 2077",
+    "Le mod Cyberpunk, réglé d'ici pendant que tu joues.",
+)
 
 
 class FontPreview(QWidget):
@@ -295,6 +301,9 @@ class Panel(QWidget):
         self._building = True
         self._key_note = ""
 
+        self.page_list = list(PAGES)
+        if app.cyber is not None:
+            self.page_list.insert(5, CYBER_PAGE)
         main = QVBoxLayout(self)
         main.setContentsMargins(36, 20, 22, 0)
         main.setSpacing(18)
@@ -321,6 +330,7 @@ class Panel(QWidget):
         self.stack = QStackedWidget()
         self.pages = {}
         self.cyber = None
+        self.addons = addons_page.AddonsPage(app, Card, button, hbox)
         builders = [
             ("home", self.build_home),
             ("display", self.build_display),
@@ -328,6 +338,7 @@ class Panel(QWidget):
             ("music", self.build_music),
             ("games", self.build_games),
             ("keys", self.build_keys),
+            ("addons", self.addons.cards),
             ("general", self.build_general),
         ]
         if app.cyber is not None:
@@ -374,7 +385,10 @@ class Panel(QWidget):
         self.version = version.current()
         lay.addStretch(1)
         self.nav = widgets.TopNav(
-            [(k, i18n.tr(label), icon) for k, label, icon, _t, _h in PAGES]
+            [
+                (k, i18n.tr(label), icon)
+                for k, label, icon, _t, _h in self.page_list
+            ]
         )
         self.nav.changed.connect(self.go)
         lay.addWidget(self.nav)
@@ -418,7 +432,9 @@ class Panel(QWidget):
         return scroll
 
     def go(self, key, animate=True):
-        info = next(p for p in PAGES if p[0] == key)
+        info = next(p for p in self.page_list if p[0] == key)
+        if key == "addons":
+            self.addons.shown()
         self.nav.select(key, emit=False)
         self.page_title.setText(i18n.tr(info[3]))
         self.page_hint.setText(i18n.tr(info[4]))

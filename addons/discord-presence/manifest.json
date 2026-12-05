@@ -1,0 +1,15 @@
+{
+  "id": "discord-presence",
+  "name": "Discord Rich Presence",
+  "version": "1.0.0",
+  "type": "ftl",
+  "api_version": 1,
+  "entry": "addon.py",
+  "author": "ValleryJS",
+  "description": "Shows the song you're listening to on your Discord profile, with a progress bar. Made by ValleryJS for FTL Cat's Edition, ported as an add-on.",
+  "listing": {
+    "homepage": "https://github.com/ValleryJS/FollowTheLyrics-CE",
+    "credits": "Code by ValleryJS (FTL Cat's Edition)",
+    "instructions": "Discord must be open on this PC."
+  }
+}

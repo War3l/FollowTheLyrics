@@ -1,0 +1,16 @@
+{
+  "id": "cyberpunk-2077",
+  "name": "Cyberpunk 2077",
+  "version": "1.0.0",
+  "type": "game",
+  "integration": "cyberpunk-2077",
+  "api_version": 1,
+  "author": "War3l",
+  "description": "Shows the lyrics of the song you're playing inside Cyberpunk 2077: 3D letters around V, tags on walls and on the ground, or a message written in smoke in the sky. Adds a Cyberpunk 2077 tab to the app, and the app installs the mod into the game by itself.",
+  "requires": "Cyber Engine Tweaks, RED4ext and Codeware",
+  "listing": {
+    "homepage": "https://war3l.github.io/FollowTheLyrics-Addons/#cyberpunk-2077",
+    "image": "https://war3l.github.io/FollowTheLyrics-Addons/img/cyberpunk-2077.png",
+    "instructions": "Needs Cyber Engine Tweaks, RED4ext and Codeware. After installing, restart the app, open the Cyberpunk 2077 tab and launch the game: the app installs the mod by itself."
+  }
+}

@@ -1636,6 +1636,236 @@ TEXTS: dict[str, tuple[str, str, str]] = {
         "Cuando miras hacia arriba, el texto 3D sube al cielo donde miras.",
         "抬头时，3D 文字会升到你看向的天空。",
     ),
+    "Non vérifié": (
+        "Not verified",
+        "No verificado",
+        "未验证",
+    ),
+    "Vérifié": (
+        "Verified",
+        "Verificado",
+        "已验证",
+    ),
+    "Auteur inconnu": (
+        "Unknown author",
+        "Autor desconocido",
+        "未知作者",
+    ),
+    "Catalogue": (
+        "Catalogue",
+        "Catálogo",
+        "目录",
+    ),
+    "Des add-ons faits par la communauté. Ceux des auteurs vérifiés sont relus et sûrs ; les autres, installe-les seulement si tu leur fais confiance.": (
+        "Add-ons made by the community. Those from verified authors are reviewed and safe; install the others only if you trust them.",
+        "Complementos hechos por la comunidad. Los de autores verificados están revisados y son seguros; instala los demás solo si confías en ellos.",
+        "社区制作的扩展。已验证作者的扩展经过审核，可以放心使用；其他扩展请只在你信任作者时安装。",
+    ),
+    "Actualiser": (
+        "Refresh",
+        "Actualizar",
+        "刷新",
+    ),
+    "Voir le site des add-ons": (
+        "Open the add-ons website",
+        "Ver la web de complementos",
+        "打开扩展网站",
+    ),
+    "Installer un ZIP": (
+        "Install a ZIP",
+        "Instalar un ZIP",
+        "安装 ZIP",
+    ),
+    "Installés": (
+        "Installed",
+        "Instalados",
+        "已安装",
+    ),
+    "Installé": (
+        "Installed",
+        "Instalado",
+        "已安装",
+    ),
+    "Créer un add-on": (
+        "Make an add-on",
+        "Crear un complemento",
+        "制作扩展",
+    ),
+    "Publie ton add-on avec ton compte GitHub : il apparaîtra ici pour tout le monde.": (
+        "Publish your add-on with your GitHub account: it will show up here for everyone.",
+        "Publica tu complemento con tu cuenta de GitHub: aparecerá aquí para todos.",
+        "用你的 GitHub 账号发布扩展：所有人都会在这里看到它。",
+    ),
+    "Proposer un add-on": (
+        "Submit an add-on",
+        "Proponer un complemento",
+        "提交扩展",
+    ),
+    "Le guide": (
+        "Guide",
+        "La guía",
+        "指南",
+    ),
+    "Chargement du catalogue…": (
+        "Loading the catalogue…",
+        "Cargando el catálogo…",
+        "正在加载目录…",
+    ),
+    "Détails": (
+        "Details",
+        "Detalles",
+        "详情",
+    ),
+    "Auteur non vérifié": (
+        "Unverified author",
+        "Autor no verificado",
+        "未验证的作者",
+    ),
+    "Add-on hors catalogue": (
+        "Add-on not in the catalogue",
+        "Complemento fuera del catálogo",
+        "目录外的扩展",
+    ),
+    "Ce ZIP ne vient pas du catalogue. Un add-on peut lire tes fichiers et utiliser internet : installe-le seulement si tu as confiance en son auteur. Continuer ?": (
+        "This ZIP doesn't come from the catalogue. An add-on can read your files and use the internet: only install it if you trust its author. Continue?",
+        "Este ZIP no viene del catálogo. Un complemento puede leer tus archivos y usar internet: instálalo solo si confías en su autor. ¿Continuar?",
+        "此 ZIP 不在目录中。扩展可以读取你的文件并访问网络：只有信任作者时才安装。继续吗？",
+    ),
+    "Retirer": (
+        "Remove",
+        "Quitar",
+        "移除",
+    ),
+    "Redémarrer l'appli": (
+        "Restart the app",
+        "Reiniciar la app",
+        "重启应用",
+    ),
+    "Il faut redémarrer l'appli pour afficher ou retirer l'onglet du jeu. Redémarrer maintenant ?": (
+        "The app needs to restart to show or remove the game tab. Restart now?",
+        "Hay que reiniciar la app para mostrar o quitar la pestaña del juego. ¿Reiniciar ahora?",
+        "需要重启应用才能显示或移除游戏标签页。现在重启吗？",
+    ),
+    "Pas encore chargé.": (
+        "Not loaded yet.",
+        "Aún no cargado.",
+        "尚未加载。",
+    ),
+    "Aucun add-on publié pour l'instant.": (
+        "No add-ons published yet.",
+        "Aún no hay complementos publicados.",
+        "暂时还没有发布的扩展。",
+    ),
+    "Télécharger": (
+        "Download",
+        "Descargar",
+        "下载",
+    ),
+    "Télécharger la mise à jour": (
+        "Download the update",
+        "Descargar la actualización",
+        "下载更新",
+    ),
+    "par": (
+        "by",
+        "por",
+        "作者",
+    ),
+    "par {}": (
+        "by {}",
+        "por {}",
+        "作者 {}",
+    ),
+    "Page de l'add-on": (
+        "Add-on page",
+        "Página del complemento",
+        "扩展页面",
+    ),
+    "Enregistrer l'add-on": (
+        "Save the add-on",
+        "Guardar el complemento",
+        "保存扩展",
+    ),
+    "Ça n'a pas marché : {}": (
+        "That didn't work: {}",
+        "No funcionó: {}",
+        "操作失败：{}",
+    ),
+    "Cet auteur n'est pas vérifié. Un add-on peut lire tes fichiers et utiliser internet : installe-le seulement si tu lui fais confiance.": (
+        "This author isn't verified. An add-on can read your files and use the internet: only install it if you trust them.",
+        "Este autor no está verificado. Un complemento puede leer tus archivos y usar internet: instálalo solo si confías en él.",
+        "该作者未验证。扩展可以读取你的文件并访问网络：只有信任作者时才安装。",
+    ),
+    "{} n'est pas un auteur vérifié. Son add-on pourra lire tes fichiers et utiliser internet. Continuer ?": (
+        "{} isn't a verified author. Their add-on will be able to read your files and use the internet. Continue?",
+        "{} no es un autor verificado. Su complemento podrá leer tus archivos y usar internet. ¿Continuar?",
+        "{} 不是已验证的作者。其扩展将可以读取你的文件并访问网络。继续吗？",
+    ),
+    "Téléchargement de {}…": (
+        "Downloading {}…",
+        "Descargando {}…",
+        "正在下载 {}…",
+    ),
+    "Le ZIP ne correspond pas au catalogue": (
+        "The ZIP doesn't match the catalogue",
+        "El ZIP no coincide con el catálogo",
+        "ZIP 与目录不符",
+    ),
+    "Rien d'installé pour l'instant.": (
+        "Nothing installed yet.",
+        "Nada instalado por ahora.",
+        "暂时没有安装任何扩展。",
+    ),
+    "Add-ons": (
+        "Add-ons",
+        "Complementos",
+        "扩展",
+    ),
+    "Retirer {} ?": (
+        "Remove {}?",
+        "¿Quitar {}?",
+        "移除 {}？",
+    ),
+    "{} add-on(s) disponible(s).": (
+        "{} add-on(s) available.",
+        "{} complemento(s) disponible(s).",
+        "{} 个扩展可用。",
+    ),
+    "{} téléchargé.": (
+        "{} downloaded.",
+        "{} descargado.",
+        "{} 已下载。",
+    ),
+    "{} est installé.": (
+        "{} is installed.",
+        "{} está instalado.",
+        "{} 已安装。",
+    ),
+    "Crédits : {}": (
+        "Credits: {}",
+        "Créditos: {}",
+        "致谢：{}",
+    ),
+    "Enregistré ici :\n{}": (
+        "Saved here:\n{}",
+        "Guardado aquí:\n{}",
+        "已保存到：\n{}",
+    ),
+    "Erreur : {}": (
+        "Error: {}",
+        "Error: {}",
+        "错误：{}",
+    ),
+    "Ajoute des jeux et des fonctions à l'appli.": (
+        "Add games and features to the app.",
+        "Añade juegos y funciones a la app.",
+        "为应用添加游戏和功能。",
+    ),
+    "Cyberpunk 2077": (
+        "Cyberpunk 2077",
+        "Cyberpunk 2077",
+        "赛博朋克 2077",
+    ),
     "Il manque Codeware": (
         "Codeware is missing",
         "Falta Codeware",
