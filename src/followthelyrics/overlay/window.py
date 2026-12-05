@@ -1281,6 +1281,8 @@ class Overlay(QWidget):
     def draw_text_fx(
         self, p, text, font, x, base_y, brush, glow=1.0, shadow=1.0, path=None
     ):
+        if self.addon_manager is not None:
+            brush, glow = self.addon_manager.text_style(brush, glow)
         px = min(font.pixelSize(), 110)
         white = self.cfg.get("color") == "white"
         if shadow > 0:

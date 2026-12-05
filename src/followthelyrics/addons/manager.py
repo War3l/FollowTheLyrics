@@ -13,6 +13,7 @@ from pathlib import PurePosixPath
 from types import ModuleType
 
 from PyQt6.QtCore import QRect
+from PyQt6.QtGui import QBrush
 
 from followthelyrics.addons.catalogue import INTEGRATIONS
 from followthelyrics.addons.catalogue import LOGIN_RE
@@ -542,6 +543,28 @@ class AddonManager:
                     logger.exception(
                         "Add-on %s failed preparing lyrics", addon_id
                     )
+
+    def text_style(self, brush, glow):
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_text_style", None)
+            if not callable(callback):
+                continue
+            try:
+                result = callback(brush, glow)
+                if result is None:
+                    continue
+                new_brush, new_glow = result
+                if (
+                    not isinstance(new_brush, QBrush)
+                    or not isinstance(new_glow, (int, float))
+                    or not 0 <= new_glow <= 20
+                ):
+                    raise ValueError("Invalid text style")
+                brush, glow = new_brush, float(new_glow)
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception("Add-on %s failed styling text", addon_id)
+        return brush, glow
 
     def render_text_effects(self, painter, path) -> None:
         for addon_id, module in list(self.modules.items()):
