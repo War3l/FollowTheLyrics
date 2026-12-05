@@ -1,0 +1,20 @@
+{
+  "id": "media-controls",
+  "name": "Remote",
+  "version": "1.0.0",
+  "type": "ftl",
+  "api_version": 1,
+  "entry": "addon.py",
+  "author": "War3l",
+  "description": "Play, pause, skip, jump 10 seconds and change the volume of your music from the Home page of FollowTheLyrics.",
+  "listing": {
+    "homepage": "https://war3l.github.io/FollowTheLyrics-Addons/#media-controls",
+    "instructions": "The buttons show up on the Home page. Some players don't allow jumping 10 seconds (the Spotify app on Windows): the button is then greyed out. The volume is the player's own, like in the Windows volume mixer.",
+    "tags": [
+      "controls",
+      "player",
+      "volume",
+      "music"
+    ]
+  }
+}

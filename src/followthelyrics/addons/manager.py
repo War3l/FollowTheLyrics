@@ -20,6 +20,30 @@ ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{1,63}\Z")
 MAX_ARCHIVE_BYTES = 80 * 1024 * 1024
 MAX_EXPANDED_BYTES = 160 * 1024 * 1024
 EVENTS = ("on_track", "on_lyrics")
+TAB_TEXT_MAX = 160
+
+
+def _localized_ok(value, limit):
+    if isinstance(value, str):
+        return 0 < len(value.strip()) <= limit
+    return (
+        isinstance(value, dict)
+        and bool(value)
+        and all(
+            isinstance(k, str) and isinstance(v, str) and 0 < len(v) <= limit
+            for k, v in value.items()
+        )
+    )
+
+
+def localized(value, lang):
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return str(
+            value.get(lang) or value.get("en") or next(iter(value.values()))
+        )
+    return ""
 
 
 class AddonError(ValueError):
@@ -38,15 +62,23 @@ class AddonInfo:
     enabled: bool = False
     approved: bool = False
     error: str = ""
+    tab: bool = False
 
 
 class AddonAPI:
     api_version = 1
 
-    def __init__(self, addon_id: str, data_dir: Path, app_version: str):
+    def __init__(
+        self, addon_id: str, data_dir: Path, app_version: str, manager=None
+    ):
         self.addon_id = addon_id
         self.data_dir = data_dir
         self.app_version = app_version
+        self._manager = manager
+
+    @property
+    def player(self):
+        return getattr(self._manager, "player", None)
 
     def log(self, message: str) -> None:
         logger.info("Add-on %s: %s", self.addon_id, message)
@@ -61,6 +93,7 @@ class AddonManager:
         self.state_path = self.root / "state.json"
         self.modules: dict[str, ModuleType] = {}
         self.errors: dict[str, str] = {}
+        self.player: object | None = None
         self.state = self._read_state()
         for addon_id, state in list(self.state.items()):
             if state.get("enabled") and ID_PATTERN.fullmatch(addon_id):
@@ -115,6 +148,13 @@ class AddonManager:
                 r"[a-zA-Z0-9_-]+\.py", entry
             ):
                 raise AddonError("Invalid add-on entry file")
+        tab = data.get("tab")
+        if tab is not None and (
+            not isinstance(tab, dict)
+            or not _localized_ok(tab.get("title"), 32)
+            or not _localized_ok(tab.get("hint", "-"), TAB_TEXT_MAX)
+        ):
+            raise AddonError("Invalid add-on tab")
         author = data.get("author", "")
         if not isinstance(author, str) or (
             author and not re.fullmatch(LOGIN_RE, author)
@@ -162,6 +202,7 @@ class AddonManager:
                     enabled=self._enabled(path.name, kind),
                     approved=bool(state.get("approved")),
                     error=self.errors.get(path.name, ""),
+                    tab=isinstance(manifest.get("tab"), dict),
                 )
             )
         return items
@@ -319,7 +360,7 @@ class AddonManager:
             if callable(callback):
                 folder = self.store / addon_id
                 folder.mkdir(parents=True, exist_ok=True)
-                callback(AddonAPI(addon_id, folder, self.app_version))
+                callback(AddonAPI(addon_id, folder, self.app_version, self))
         except Exception:
             sys.modules.pop(spec.name, None)
             raise
@@ -382,6 +423,53 @@ class AddonManager:
                     logger.exception(
                         "Add-on %s failed in %s", addon_id, callback_name
                     )
+
+    def home_widgets(self, ui) -> list:
+        out = []
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "home_widget", None)
+            if not callable(callback):
+                continue
+            try:
+                widget = callback(ui)
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception("Add-on %s failed in home_widget", addon_id)
+                continue
+            if widget is not None:
+                out.append((addon_id, widget))
+        return out
+
+    def tabs(self, lang: str) -> list[tuple[str, str, str]]:
+        out = []
+        for addon_id, module in list(self.modules.items()):
+            if not callable(getattr(module, "tab_widgets", None)):
+                continue
+            try:
+                tab = self._installed_manifest(addon_id).get("tab")
+            except AddonError:
+                continue
+            if isinstance(tab, dict):
+                out.append(
+                    (
+                        addon_id,
+                        localized(tab.get("title"), lang),
+                        localized(tab.get("hint", ""), lang),
+                    )
+                )
+        return out
+
+    def tab_widgets(self, addon_id: str, ui) -> list:
+        module = self.modules.get(addon_id)
+        callback = getattr(module, "tab_widgets", None) if module else None
+        if not callable(callback):
+            return []
+        try:
+            return [w for w in callback(ui) or [] if w is not None]
+        except Exception as exc:
+            self.errors[addon_id] = str(exc)
+            logger.exception("Add-on %s failed in tab_widgets", addon_id)
+            return []
 
     def shutdown(self) -> None:
         for addon_id in list(self.modules):

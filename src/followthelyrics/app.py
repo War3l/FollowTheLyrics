@@ -27,6 +27,7 @@ from followthelyrics.config import settings
 from followthelyrics.lyrics import demo_song
 from followthelyrics.overlay import window
 from followthelyrics.playback import audio
+from followthelyrics.playback import remote
 from followthelyrics.playback import sites
 from followthelyrics.playback import worker
 from followthelyrics.system import certificates
@@ -70,7 +71,9 @@ class App:
         self.exclusive_tip = ""
         self.game_bridge = game_bridge.GameBridge()
         self.cyber = None
+        self.player = remote.PlayerControl(self.desktop.remote)
         self.addons = AddonManager(settings.DATA_DIR, version.current())
+        self.addons.player = self.player
         self.addon_track = None
         cyber_files = self.addons.integration_dir("cyberpunk-2077")
         if cyber_mod.enabled() or cyber_files is not None:
@@ -374,6 +377,9 @@ class App:
 
     def w_track(self, np):
         self.real_track = np
+        self.player.app_id = (
+            np.app if np is not None and np.app != worker.RADIO_APP else ""
+        )
         self.tell_addons(np)
         if self.audio:
             self.audio.music_playing = bool(np and np.playing)
@@ -790,6 +796,7 @@ class App:
     def cleanup(self):
         self.quitting = True
         self.addons.shutdown()
+        self.player.stop()
         self.tray.hide()
         self.overlay.remove_foreground_hook()
         if self.audio:

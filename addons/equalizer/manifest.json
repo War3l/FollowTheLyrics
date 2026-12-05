@@ -1,0 +1,39 @@
+{
+  "id": "equalizer",
+  "name": "Mixer",
+  "version": "1.0.0",
+  "type": "ftl",
+  "api_version": 1,
+  "entry": "addon.py",
+  "author": "War3l",
+  "description": "A mixing desk in its own tab: 10-band equalizer, bass and treble, presets and anti-clipping, for the sound of the whole PC. Uses Equalizer APO on Windows.",
+  "tab": {
+    "title": {
+      "en": "Mixer",
+      "fr": "Mixage",
+      "es": "Mezcla",
+      "zh": "混音",
+      "ru": "Микшер",
+      "ja": "ミキサー"
+    },
+    "hint": {
+      "en": "Shape the sound of the whole PC.",
+      "fr": "Règle le son de tout le PC.",
+      "es": "Ajusta el sonido de todo el PC.",
+      "zh": "调整整台电脑的声音。",
+      "ru": "Настройте звук всего ПК.",
+      "ja": "PC 全体の音を調整します。"
+    }
+  },
+  "listing": {
+    "homepage": "https://war3l.github.io/FollowTheLyrics-Addons/#equalizer",
+    "instructions": "Windows only for now. Install Equalizer APO (free), tick your headset or speakers in its Device Selector and restart the PC. The Mixer tab then changes the sound live, and the sound goes back to normal when FollowTheLyrics is closed.",
+    "credits": "Sound processing by Equalizer APO: https://sourceforge.net/projects/equalizerapo/",
+    "tags": [
+      "equalizer",
+      "audio",
+      "bass",
+      "mixer"
+    ]
+  }
+}

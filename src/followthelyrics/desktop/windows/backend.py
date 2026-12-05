@@ -18,6 +18,7 @@ assert sys.platform == "win32"
 SMTC_MODULE = "followthelyrics.desktop.windows.smtc"
 FILES_MODULE = "followthelyrics.desktop.windows.openfiles"
 WASAPI_MODULE = "followthelyrics.desktop.windows.audio"
+CONTROL_MODULE = "followthelyrics.desktop.windows.control"
 RELEASE = ports.ReleaseFormat(
     asset=settings.APP_NAME + ".exe", magic=b"MZ", min_size=5_000_000
 )
@@ -30,6 +31,11 @@ class SmtcMedia:
     def player_files(self, app_id):
         files = importlib.import_module(FILES_MODULE)
         return files.player_files(app_id, local.AUDIO_EXTS)
+
+
+class SmtcRemote:
+    def open(self):
+        return importlib.import_module(CONTROL_MODULE).SmtcControl()
 
 
 class WasapiAudio:
@@ -62,6 +68,7 @@ def create():
         dialogs=session.MessageBoxDialogs(),
         session=session.Win32Session(),
         media=SmtcMedia(),
+        remote=SmtcRemote(),
         audio=WasapiAudio() if _has_wasapi() else None,
         hotkeys=hotkeys.MessageLoopHotkeys(),
         autostart=session.RegistryAutostart(settings.APP_NAME),

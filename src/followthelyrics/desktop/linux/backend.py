@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 MPRIS_MODULE = "followthelyrics.desktop.linux.mpris"
 PULSE_MODULE = "followthelyrics.desktop.linux.audio"
+CONTROL_MODULE = "followthelyrics.desktop.linux.control"
 X11_MODULE = "followthelyrics.desktop.linux.x11"
 RELEASE = ports.ReleaseFormat(
     asset=settings.APP_NAME + "-linux", magic=b"\x7fELF", min_size=5_000_000
@@ -22,6 +23,11 @@ RELEASE = ports.ReleaseFormat(
 class MprisMedia:
     def open(self):
         return importlib.import_module(MPRIS_MODULE).MprisSession()
+
+
+class MprisRemote:
+    def open(self):
+        return importlib.import_module(CONTROL_MODULE).MprisControl()
 
 
 class PulseAudio:
@@ -79,6 +85,7 @@ def create():
         dialogs=generic.QtDialogs(),
         session=generic.PosixSession(),
         media=MprisMedia() if _installed("PyQt6.QtDBus") else None,
+        remote=MprisRemote() if _installed("PyQt6.QtDBus") else None,
         audio=PulseAudio() if _installed("soundcard") else None,
         hotkeys=x11.X11Hotkeys() if x11 is not None else None,
         autostart=session.XdgAutostart(settings.APP_NAME),

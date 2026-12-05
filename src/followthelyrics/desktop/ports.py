@@ -37,6 +37,28 @@ class MediaBackend(Protocol):
     def open(self) -> MediaSession: ...
 
 
+class PlayerRemote(Protocol):
+    def capabilities(self, app_id: str) -> dict: ...
+
+    def play_pause(self, app_id: str) -> bool: ...
+
+    def next(self, app_id: str) -> bool: ...
+
+    def previous(self, app_id: str) -> bool: ...
+
+    def seek(self, app_id: str, delta: float) -> bool: ...
+
+    def get_volume(self, app_id: str) -> float | None: ...
+
+    def set_volume(self, app_id: str, value: float) -> float | None: ...
+
+    def close(self) -> None: ...
+
+
+class RemoteBackend(Protocol):
+    def open(self) -> PlayerRemote: ...
+
+
 @dataclass(frozen=True)
 class AudioDevice:
     index: int
@@ -231,6 +253,7 @@ class Desktop:
     dialogs: Dialogs
     session: Session
     media: MediaBackend | None = None
+    remote: RemoteBackend | None = None
     audio: AudioBackend | None = None
     hotkeys: HotkeyBackend | None = None
     autostart: Autostart | None = None

@@ -965,15 +965,22 @@ class AddonsPage:
             QMessageBox.warning(
                 self.installed.window(), i18n.tr("Retirer"), str(exc)
             )
-        if info is not None and info.kind == "game":
+        self.refresh_home()
+        if info is not None and (info.kind == "game" or info.tab):
             self.ask_restart()
         self.render_installed()
         self.show_listing(self.listing)
 
     def after_change(self, addon_id):
+        self.refresh_home()
         info = self.app.addons.get(addon_id)
-        if info is not None and info.kind == "game":
+        if info is not None and (info.kind == "game" or info.tab):
             self.ask_restart()
+
+    def refresh_home(self):
+        panel = getattr(self.app, "panel", None)
+        if panel is not None:
+            panel.refresh_addon_home()
 
     def ask_restart(self):
         answer = QMessageBox.question(
@@ -981,7 +988,7 @@ class AddonsPage:
             i18n.tr("Redémarrer l'appli"),
             i18n.tr(
                 "Il faut redémarrer l'appli pour afficher ou retirer "
-                "l'onglet du jeu. Redémarrer maintenant ?"
+                "l'onglet de l'add-on. Redémarrer maintenant ?"
             ),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.Yes,

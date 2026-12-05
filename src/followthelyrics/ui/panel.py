@@ -1,4 +1,5 @@
 import logging
+from types import SimpleNamespace
 
 from PyQt6.QtCore import QPointF
 from PyQt6.QtCore import QRectF
@@ -313,6 +314,11 @@ class Panel(QWidget):
         self.sub_list = [CATALOGUE_PAGE]
         if app.cyber is not None:
             self.sub_list.append(CYBER_PAGE)
+        self.addon_tabs = app.addons.tabs(i18n.language())
+        for addon_id, title, hint in self.addon_tabs:
+            self.sub_list.append(
+                (f"addon-{addon_id}", title, "sliders", title, hint)
+            )
         self.page_list = list(PAGES) + self.sub_list[1:]
         self.current = "home"
         self.last_sub = "addons"
@@ -373,6 +379,10 @@ class Panel(QWidget):
         if app.cyber is not None:
             self.cyber = cyber_page.CyberPage(app.cyber, Card, button, hbox)
             builders.insert(5, ("cyber", self.cyber.cards))
+        for addon_id, _title, _hint in self.addon_tabs:
+            builders.append(
+                (f"addon-{addon_id}", self.addon_tab_builder(addon_id))
+            )
         for key, builder in builders:
             self.pages[key] = self.make_page(builder())
             self.stack.addWidget(self.pages[key])
@@ -577,6 +587,36 @@ class Panel(QWidget):
             else i18n.tr("Tu as déjà la dernière version.")
         )
 
+    def addon_ui(self):
+        return SimpleNamespace(
+            Card=Card,
+            button=button,
+            hbox=hbox,
+            widgets=widgets,
+            tr=i18n.tr,
+            lang=i18n.language(),
+            player=self.app.player,
+        )
+
+    def addon_tab_builder(self, addon_id):
+        def build():
+            return self.app.addons.tab_widgets(addon_id, self.addon_ui())
+
+        return build
+
+    def refresh_addon_home(self):
+        lay = self.addon_home_lay
+        while lay.count():
+            item = lay.takeAt(0)
+            w = item.widget() if item is not None else None
+            if w is not None:
+                w.hide()
+                w.deleteLater()
+        found = self.app.addons.home_widgets(self.addon_ui())
+        for _addon_id, w in found:
+            lay.addWidget(w)
+        self.addon_home.setVisible(bool(found))
+
     def build_home(self):
         hero = Card()
         hero.lay.setSpacing(16)
@@ -660,7 +700,12 @@ class Panel(QWidget):
             self.demo,
             i18n.tr("Des paroles de démonstration, pour régler le style."),
         )
-        return [hero, self.fs_warn, tiles, demo]
+        self.addon_home = QWidget()
+        self.addon_home_lay = QVBoxLayout(self.addon_home)
+        self.addon_home_lay.setContentsMargins(0, 0, 0, 0)
+        self.addon_home_lay.setSpacing(14)
+        self.refresh_addon_home()
+        return [hero, self.addon_home, self.fs_warn, tiles, demo]
 
     def build_display(self):
         modes = Card(

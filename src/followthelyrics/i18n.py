@@ -2439,12 +2439,12 @@ TEXTS: dict[str, tuple[str, str, str, str, str]] = {
         "Перезапустить приложение",
         "アプリを再起動",
     ),
-    "Il faut redémarrer l'appli pour afficher ou retirer l'onglet du jeu. Redémarrer maintenant ?": (
-        "The app needs to restart to show or remove the game tab. Restart now?",
-        "Hay que reiniciar la app para mostrar o quitar la pestaña del juego. ¿Reiniciar ahora?",
-        "需要重启应用才能显示或移除游戏标签页。现在重启吗？",
-        "Приложению нужно перезапуститься, чтобы показать или убрать вкладку игры. Перезапустить сейчас?",
-        "ゲームのタブを表示または削除するには、アプリの再起動が必要です。今すぐ再起動しますか？",
+    "Il faut redémarrer l'appli pour afficher ou retirer l'onglet de l'add-on. Redémarrer maintenant ?": (
+        "The app needs to restart to show or remove the add-on's tab. Restart now?",
+        "Hay que reiniciar la app para mostrar o quitar la pestaña del complemento. ¿Reiniciar ahora?",
+        "需要重启应用才能显示或移除该插件的标签页。现在重启吗？",
+        "Приложению нужно перезапуститься, чтобы показать или убрать вкладку дополнения. Перезапустить сейчас?",
+        "アドオンのタブを表示または削除するには、アプリの再起動が必要です。今すぐ再起動しますか？",
     ),
     "Pas encore chargé.": (
         "Not loaded yet.",
