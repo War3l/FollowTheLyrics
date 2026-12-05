@@ -117,6 +117,7 @@ class Overlay(QWidget):
         self._card_rect = None
         self._scratch = None
         self.windowing = windowing
+        self.addon_manager = None
         self._fg_hook = None
         self._zones_key: tuple[Any, ...] = ()
         self._hero_cache = {}
@@ -274,6 +275,8 @@ class Overlay(QWidget):
                 lines = [model.Line(0.0, ""), *list(lines)]
             analysis.compute_word_meta(lines)
             analysis.mark_chorus(lines)
+            if self.addon_manager is not None:
+                self.addon_manager.prepare_lyrics(lines)
             if self.track is not None:
                 parsing.mark_title_lines(
                     lines, self.track.title, self.track.artist
@@ -904,9 +907,20 @@ class Overlay(QWidget):
                 )
             if now < self.zones_until:
                 region = QRegion(self.rect())
+        hud_animating = (
+            self.addon_manager is not None
+            and self.alpha > 0.003
+            and self.addon_manager.hud_active(
+                self.hud_context(now, pos_now)
+            )
+        )
+        if hud_animating:
+            region = region.united(QRegion(self.rect()))
         dirty = region.united(self.last_region)
-        animating = abs(target - self.alpha) > 0.002 or self.is_animating(
-            now, pos_now
+        animating = (
+            abs(target - self.alpha) > 0.002
+            or self.is_animating(now, pos_now)
+            or hud_animating
         )
         if not dirty.isEmpty() and (
             animating
@@ -932,6 +946,31 @@ class Overlay(QWidget):
         if self.cur:
             out.append(self.cur)
         return out
+
+    def hud_context(self, now=None, pos=None):
+        now = self.clock() if now is None else now
+        pos = self.position() if pos is None else pos
+        idx = self.current_index(pos) if self.lines else -1
+        line = self.lines[idx] if 0 <= idx < len(self.lines) else None
+        following = (
+            self.lines[idx + 1].time
+            if idx + 1 < len(self.lines)
+            else None
+        )
+        return {
+            "ready": self.state == "ok",
+            "playing": self.playing,
+            "position": pos,
+            "duration": float(self.track.duration or 0) if self.track else 0,
+            "line_text": line.text if line else "",
+            "line_end": self.sung_end(idx) if line else pos,
+            "next_time": following,
+            "pulse": self.beat_pulse(),
+            "now": now,
+            "bounds": QRectF(self.rect()),
+            "accent": QColor(self.accent[0]),
+            "alpha": self.alpha,
+        }
 
     def paintEvent(self, ev):
         if self.alpha < 0.003:
@@ -979,6 +1018,8 @@ class Overlay(QWidget):
 
         self.draw_particles(p)
         self.draw_card(p)
+        if self.addon_manager is not None:
+            self.addon_manager.render_hud(p, self.hud_context(now, pos))
         p.end()
 
     def sung_end(self, idx):
@@ -1264,6 +1305,8 @@ class Overlay(QWidget):
             )
         if path is None:
             path = self.text_path(text, font).translated(x, base_y)
+        if self.addon_manager is not None:
+            self.addon_manager.render_text_effects(p, path)
         p.fillPath(path, brush)
 
     def text_path(self, text, font):

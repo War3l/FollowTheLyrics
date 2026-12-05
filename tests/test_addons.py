@@ -174,3 +174,161 @@ def test_catalogue_tags():
 def test_newer():
     assert cat.is_newer("1.0.0", "1.0.1")
     assert not cat.is_newer("1.2", "1.1.9")
+
+
+def test_settings_are_saved_and_notified(tmp_path):
+    source = (
+        "events = []\n"
+        "def on_enable(api):\n"
+        "    global current\n"
+        "    current = api.get_settings()\n"
+        "def on_settings_changed(settings):\n"
+        "    events.append(settings)\n"
+    )
+    manifest = {
+        "id": "settings-addon",
+        "name": "Settings",
+        "version": "1.0.0",
+        "type": "ftl",
+        "api_version": 1,
+        "entry": "addon.py",
+        "settings": [
+            {
+                "key": "depth",
+                "type": "boolean",
+                "label": "Depth",
+                "default": True,
+            },
+            {
+                "key": "color",
+                "type": "text",
+                "label": "Color",
+                "default": "#ffffff",
+            },
+        ],
+    }
+    package = make_zip(tmp_path / "settings.zip", manifest, {"addon.py": source})
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    module = manager.modules["settings-addon"]
+    assert module.current == {"depth": True, "color": "#ffffff"}
+    manager.set_settings("settings-addon", {"depth": False})
+    assert module.events == [{"depth": False, "color": "#ffffff"}]
+    with pytest.raises(AddonError, match="Invalid value"):
+        manager.set_settings("settings-addon", {"depth": "false"})
+    with pytest.raises(AddonError, match="Unknown"):
+        manager.set_settings("settings-addon", {"unknown": "value"})
+    restarted = AddonManager(tmp_path / "data")
+    assert restarted.get_settings("settings-addon") == {
+        "depth": False,
+        "color": "#ffffff",
+    }
+    restarted.shutdown()
+    manager.shutdown()
+
+
+def test_addon_callback_failures_do_not_stop_other_addons(tmp_path):
+    manifest = {
+        "id": "broken-addon",
+        "name": "Broken",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+    }
+    source = (
+        "def on_prepare_lyrics(lines):\n"
+        "    raise ValueError('prepare')\n"
+        "def on_hud_active(context):\n"
+        "    raise ValueError('hud')\n"
+        "def on_render_hud(painter, context):\n"
+        "    painter.damaged = True\n"
+        "    raise ValueError('render')\n"
+    )
+    m = AddonManager(tmp_path / "data")
+    m.install(make_zip(tmp_path / "broken.zip", manifest, {"addon.py": source}))
+    m.enable("broken-addon")
+
+    class Painter:
+        def __init__(self):
+            self.depth = 0
+
+        def save(self):
+            self.depth += 1
+
+        def restore(self):
+            self.depth -= 1
+
+    p = Painter()
+    m.prepare_lyrics([])
+    assert m.hud_active({}) is False
+    m.render_hud(p, {})
+    assert p.depth == 0
+    assert "render" in m.errors["broken-addon"]
+    m.shutdown()
+
+
+def test_manifest_rejects_bad_settings(tmp_path):
+    manifest = {
+        "id": "bad-settings",
+        "name": "Bad settings",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "settings": [
+            {"key": "same", "type": "text"},
+            {"key": "same", "type": "boolean"},
+        ],
+    }
+    file = make_zip(tmp_path / "bad-settings.zip", manifest, {"addon.py": ""})
+    with pytest.raises(AddonError, match="Invalid add-on setting"):
+        AddonManager(tmp_path / "data").install(file)
+
+
+def test_render_and_lyrics_hooks_with_existing_addons(tmp_path):
+    source = (
+        "def on_prepare_lyrics(lines):\n"
+        "    lines[0]['tag'] = 'edited'\n"
+        "def on_text_effects(painter, path):\n"
+        "    painter.effects.append(path)\n"
+        "def on_render_hud(painter, context):\n"
+        "    painter.contexts.append(context)\n"
+        "def on_hud_active(context):\n"
+        "    return context.get('playing', False)\n"
+    )
+    manifest = {
+        "id": "drawing-addon",
+        "name": "Drawing",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+    }
+    package = make_zip(tmp_path / "drawing.zip", manifest, {"addon.py": source})
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    lines = [{"text": "chorus"}]
+    manager.prepare_lyrics(lines)
+    assert lines[0]["tag"] == "edited"
+    assert manager.hud_active({"playing": True})
+    assert not manager.hud_active({"playing": False})
+
+    class Painter:
+        def __init__(self):
+            self.depth = 0
+            self.effects = []
+            self.contexts = []
+
+        def save(self):
+            self.depth += 1
+
+        def restore(self):
+            self.depth -= 1
+
+    painter = Painter()
+    manager.render_text_effects(painter, "text-path")
+    manager.render_hud(painter, {"position": 3.5})
+    assert painter.effects == ["text-path"]
+    assert painter.contexts == [{"position": 3.5}]
+    assert painter.depth == 0
+    manager.disable("drawing-addon")
+    manager.render_text_effects(painter, "ignored")
+    assert painter.effects == ["text-path"]
