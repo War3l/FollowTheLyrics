@@ -860,6 +860,7 @@ class AddonsPage:
             self.failed(str(exc))
         finally:
             Path(path).unlink(missing_ok=True)
+        self.after_change(addon.id)
         self.render_installed()
         self.show_listing(self.listing)
 
@@ -898,6 +899,8 @@ class AddonsPage:
             QMessageBox.warning(
                 self.installed.window(), i18n.tr("Installer un ZIP"), str(exc)
             )
+        if "info" in locals():
+            self.after_change(info.id)
         self.render_installed()
         self.show_listing(self.listing)
 
@@ -1024,10 +1027,13 @@ class AddonsPage:
             )
         if info is not None and info.kind == "game":
             self.ask_restart()
+        self.after_change(addon_id)
         self.render_installed()
         self.show_listing(self.listing)
 
     def after_change(self, addon_id):
+        if getattr(self.app, "panel", None) is not None:
+            self.app.panel.refresh_addon_settings()
         info = self.app.addons.get(addon_id)
         if info is not None and info.kind == "game":
             self.ask_restart()

@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import QLabel
 from PyQt6.QtWidgets import QLineEdit
 from PyQt6.QtWidgets import QListWidget
 from PyQt6.QtWidgets import QListWidgetItem
+from PyQt6.QtWidgets import QMessageBox
 from PyQt6.QtWidgets import QPushButton
 from PyQt6.QtWidgets import QScrollArea
 from PyQt6.QtWidgets import QSlider
@@ -488,16 +489,16 @@ class Panel(QWidget):
                     control = widgets.Toggle()
                     control.setChecked(bool(values[key]))
                     control.toggled.connect(
-                        lambda value, addon=info.id, setting=key:
-                        self.save_addon_setting(addon, setting, value)
+                        lambda value, addon=info.id, setting=key: (
+                            self.save_addon_setting(addon, setting, value)
+                        )
                     )
                 else:
                     control = QLineEdit(str(values[key]))
                     control.setMaxLength(2048)
                     control.editingFinished.connect(
-                        lambda field=control, addon=info.id, setting=key:
-                        self.save_addon_setting(
-                            addon, setting, field.text()
+                        lambda field=control, addon=info.id, setting=key: (
+                            self.save_addon_setting(addon, setting, field.text())
                         )
                     )
                 pages[page].add_row(item.get("label") or key, control)
