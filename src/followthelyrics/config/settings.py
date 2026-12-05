@@ -9,6 +9,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 APP_NAME = "FollowTheLyrics"
+OVERLAY_TITLE = APP_NAME + " Overlay"
 OLD_NAMES = ("LyricsOverlay", "Lyrics Overlay")
 PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_ROOT = os.path.dirname(os.path.dirname(PACKAGE_DIR))
@@ -148,6 +149,9 @@ DEFAULTS: dict[str, Any] = {
     "sites_other": False,
     "welcomed": False,
     "glass": True,
+    "screen": "",
+    "discord": True,
+    "discord_track": True,
 }
 
 
@@ -161,7 +165,7 @@ def load_config():
             cfg["lang"] = "fr"
     except (OSError, ValueError, TypeError):
         pass
-    if cfg.get("lang") not in ("en", "fr", "es", "zh"):
+    if cfg.get("lang") not in ("en", "fr", "es", "zh", "ru", "ja"):
         cfg["lang"] = DEFAULTS["lang"]
     if cfg.get("style") == "pop":
         cfg["style"] = "kinetic"
@@ -182,6 +186,8 @@ def load_config():
         cfg["offset"] = float(cfg["offset"])
     except (TypeError, ValueError):
         cfg["scale"], cfg["offset"] = 1.0, 0.0
+    if not isinstance(cfg.get("screen"), str):
+        cfg["screen"] = ""
     for old in ("theme",):
         cfg.pop(old, None)
     return cfg

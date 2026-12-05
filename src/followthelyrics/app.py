@@ -9,6 +9,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QAction
 from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtNetwork import QLocalServer
 from PyQt6.QtNetwork import QLocalSocket
 from PyQt6.QtWidgets import QApplication
@@ -28,7 +29,9 @@ from followthelyrics.overlay import window
 from followthelyrics.playback import audio
 from followthelyrics.playback import sites
 from followthelyrics.playback import worker
+from followthelyrics.system import certificates
 from followthelyrics.system import cyber_mod
+from followthelyrics.system import discord_presence
 from followthelyrics.system import game_bridge
 from followthelyrics.system import hotkeys
 from followthelyrics.system import install
@@ -127,6 +130,11 @@ class App:
         self.game_timer.timeout.connect(self.feed_game)
         self.game_timer.start(40)
 
+        self.presence = discord_presence.DiscordPresence()
+        self.presence_timer = QTimer()
+        self.presence_timer.timeout.connect(self.feed_presence)
+        self.presence_timer.start(2000)
+
         self.cfg["hotkeys"] = hotkeys.normalize(self.cfg.get("hotkeys"))
         self.hotkeys_failed = []
         self.hotkeys = hotkeys.Hotkeys(
@@ -136,6 +144,11 @@ class App:
         self.hotkeys.failed.connect(self.on_hotkeys_failed)
 
         self.panel = panel.Panel(self)
+        gui = QGuiApplication.instance()
+        if isinstance(gui, QGuiApplication):
+            gui.screenAdded.connect(self.screens_changed)
+            gui.screenRemoved.connect(self.screens_changed)
+            gui.primaryScreenChanged.connect(self.screens_changed)
         self.hotkeys.start()
         self.tray = QSystemTrayIcon(widgets.make_icon())
         self.tray.setToolTip(settings.SHOWN_NAME)
@@ -537,13 +550,39 @@ class App:
             o.accent[0].name() if o.accent and o.cover_img is not None else "",
         )
 
+    def screens_changed(self, *_):
+        QTimer.singleShot(300, self._apply_screens)
+
+    def _apply_screens(self):
+        self.overlay.apply_geometry()
+        self.panel.refresh_screens()
+
+    def feed_presence(self):
+        try:
+            self.presence.update(
+                self.real_track,
+                bool(self.cfg.get("discord", True)),
+                bool(self.cfg.get("discord_track", True)),
+            )
+        except Exception:
+            logger.debug("feed_presence failed", exc_info=True)
+
     def set_cfg(self, key, value):
         self.cfg[key] = value
         settings.save_config(self.cfg)
+        if key in ("discord", "discord_track"):
+            self.feed_presence()
         o = self.overlay
-        if key == "scale":
+        if key in ("scale", "screen"):
             o.apply_geometry()
-        elif key in ("mode", "position", "font", "translation", "stack"):
+        elif key in (
+            "mode",
+            "position",
+            "font",
+            "translation",
+            "stack",
+            "card",
+        ):
             o.reset_layout()
         if key == "translation":
             self.worker.translate = bool(value)
@@ -761,6 +800,9 @@ class App:
         self.worker.stop()
         self.game_timer.stop()
         self.game_bridge.close()
+        self.presence_timer.stop()
+        self.presence.update(None, False, False)
+        self.presence.stop()
 
 
 INSTANCE_NAME = "LyricsOverlay-instance" + install.TEST_INSTANCE
@@ -831,6 +873,7 @@ def main():
     args, _unknown = ap.parse_known_args()
     logs.setup()
     logger.info("%s %s", settings.SHOWN_NAME, version.current())
+    certificates.setup()
 
     desktop = platform_desktop.current()
     desktop.session.set_app_id("FollowTheLyrics.App")

@@ -131,6 +131,10 @@ class SmtcSession:
             playing=playing,
             app=session.source_app_user_model_id or "",
             site=site,
+            read_at=time.monotonic(),
+            speed=track.playback_speed(
+                getattr(info, "playback_rate", None) or 1.0
+            ),
         )
 
     def _own_clock(self, session, props, playing):

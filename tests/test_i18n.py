@@ -1,6 +1,7 @@
 import pytest
 
 from followthelyrics import i18n
+from followthelyrics.ui import flags
 
 
 @pytest.fixture(autouse=True)
@@ -17,7 +18,13 @@ def test_french_is_the_source_text():
 
 @pytest.mark.parametrize(
     ("code", "expected"),
-    [("en", "Home"), ("es", "Inicio"), ("zh", "首页")],
+    [
+        ("en", "Home"),
+        ("es", "Inicio"),
+        ("zh", "首页"),
+        ("ru", "Главная"),
+        ("ja", "ホーム"),
+    ],
 )
 def test_each_language_has_its_text(code, expected):
     i18n.set_language(code)
@@ -48,3 +55,7 @@ def test_chinese_lyrics_are_asked_in_simplified_chinese():
     i18n.set_language("zh")
 
     assert i18n.translate_target() == "zh-CN"
+
+
+def test_every_language_has_a_flag():
+    assert set(flags.PAINTERS) == set(i18n.LANGUAGES)

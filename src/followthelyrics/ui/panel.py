@@ -12,6 +12,7 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtGui import QFont
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtGui import QFontMetricsF
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
@@ -37,6 +38,7 @@ from followthelyrics import i18n
 from followthelyrics import version
 from followthelyrics.config import settings
 from followthelyrics.desktop import ports
+from followthelyrics.overlay import screens
 from followthelyrics.playback import sites
 from followthelyrics.system import hotkeys
 from followthelyrics.ui import addons_page
@@ -706,6 +708,19 @@ class Panel(QWidget):
             i18n.tr("Taille du texte"),
             hbox(self.size_slider, self.size_lbl, stretch=False),
         )
+        self.screen_box = QWidget()
+        box = QHBoxLayout(self.screen_box)
+        box.setContentsMargins(0, 0, 0, 0)
+        self.screen_pick = None
+        before = place.lay.count()
+        self.screen_row = place.add_row(
+            i18n.tr("Écran"),
+            self.screen_box,
+            i18n.tr("L'écran sur lequel les paroles s'affichent."),
+        )
+        item = place.lay.itemAt(before)
+        self.screen_sep = item.widget() if item is not None else None
+        self.refresh_screens()
 
         extra = Card(i18n.tr("Moments forts"))
         self.opt = {}
@@ -1200,11 +1215,39 @@ class Panel(QWidget):
             )
             cards.append(start)
         lang = Card(i18n.tr("Langue"))
-        self.language = widgets.Segmented(dict(i18n.LANGUAGES))
+        self.language = widgets.Segmented(dict(i18n.LANGUAGES), flags=True)
         self.language.set_value(i18n.language())
         self.language.changed.connect(self.app.set_language)
         lang.add_row(i18n.tr("Langue de l'appli"), self.language)
         cards.append(lang)
+        if self.app.presence.available:
+            discord = Card("Discord")
+            self.discord_on = widgets.Toggle()
+            self.discord_on.toggled.connect(
+                lambda v: self.set("discord", bool(v))
+            )
+            discord.add_row(
+                i18n.tr("Statut Discord"),
+                self.discord_on,
+                i18n.tr(
+                    "Affiche sur ton profil Discord que tu utilises "
+                    "FollowTheLyrics, avec les liens du site et du GitHub. "
+                    "L'appli parle seulement à Discord sur ton PC."
+                ),
+            )
+            self.discord_track = widgets.Toggle()
+            self.discord_track.toggled.connect(
+                lambda v: self.set("discord_track", bool(v))
+            )
+            discord.add_row(
+                i18n.tr("Montrer le morceau"),
+                self.discord_track,
+                i18n.tr(
+                    "Ajoute le titre, l'artiste, la pochette et la progression. "
+                    "La pochette est cherchée sur iTunes."
+                ),
+            )
+            cards.append(discord)
         installation = self.app.installation
         if settings.FROZEN and installation is not None:
             setup = Card(i18n.tr("Installation"))
@@ -1340,6 +1383,25 @@ class Panel(QWidget):
         if not self.size_slider.isSliderDown() and not self._building:
             self.set("scale", v / 100)
 
+    def refresh_screens(self):
+        found = QGuiApplication.screens()
+        options = screens.choices(found)
+        if self.screen_pick is not None:
+            self.screen_pick.setParent(None)
+            self.screen_pick.deleteLater()
+        self.screen_pick = widgets.Segmented(options)
+        self.screen_pick.set_value(
+            screens.key_of(found, self.app.overlay.chosen_screen())
+        )
+        self.screen_pick.changed.connect(lambda k: self.set("screen", k))
+        box = self.screen_box.layout()
+        if box is not None:
+            box.addWidget(self.screen_pick)
+        many = len(options) > 1
+        self.screen_row.setVisible(many)
+        if self.screen_sep is not None:
+            self.screen_sep.setVisible(many)
+
     def set(self, key, value):
         if self._building:
             return
@@ -1368,10 +1430,24 @@ class Panel(QWidget):
             self.style_picker.setEnabled(cfg["mode"] != "typewriter")
             self.size_slider.setValue(round(cfg["scale"] * 100))
             self.size_lbl.setText(f"{self.size_slider.value()} %")
+            if self.screen_pick is not None:
+                self.screen_pick.set_value(
+                    screens.key_of(
+                        QGuiApplication.screens(),
+                        self.app.overlay.chosen_screen(),
+                    )
+                )
             for k, t in self.opt.items():
                 t.setChecked(bool(cfg.get(k, True)))
             self.demo.setChecked(self.app.demo)
             self.autostart.setChecked(self.app.startup.enabled())
+            if getattr(self, "discord_on", None) is not None:
+                on = bool(cfg.get("discord", True))
+                self.discord_on.setChecked(on)
+                self.discord_track.setChecked(
+                    bool(cfg.get("discord_track", True))
+                )
+                self.discord_track.setEnabled(on)
             self.master.setChecked(not self.app.overlay.user_hidden)
             self.master_state.setText(
                 i18n.tr("Affichées")
@@ -1393,7 +1469,7 @@ class Panel(QWidget):
             else mode
         )
         self.tile_style.set_value(
-            f"{'Album' if cfg['color'] == 'album' else 'Blanc'} · "
+            f"{i18n.tr('Album' if cfg['color'] == 'album' else 'Blanc')} · "
             f"{i18n.tr(settings.STYLES[cfg['style']])}"
         )
         self.preview.update()
