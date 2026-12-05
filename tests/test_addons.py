@@ -460,9 +460,6 @@ def test_custom_colour_settings_and_text_style(tmp_path):
     ],
 )
 def test_drawing_failure_disables_addon_once(tmp_path, callback, action):
-    from PyQt6.QtGui import QBrush
-    from PyQt6.QtGui import QColor
-
     manifest = {
         "id": "crashing-render",
         "name": "Crashing render",
