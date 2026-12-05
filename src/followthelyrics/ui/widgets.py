@@ -56,6 +56,8 @@ SOLID_BORDER = "#2e2e32"
 SOLID_FIELD = "#1e1e21"
 BRAND = ("#5EE7FF", "#8B7CFF", "#FF6FB5")
 LOGO_COLOR = "#ffffff"
+_theme_icon = None
+_theme_animation = False
 TEXT = "#f6f6f4"
 DIM = "#a3a3a8"
 
@@ -191,7 +193,25 @@ def draw_logo_glow(p, rect, color=LOGO_COLOR):
     draw_logo(p, rect, QBrush(QColor(color)))
 
 
+def set_theme_icon(path=None, animation=False):
+    global _theme_icon, _theme_animation
+    _theme_icon = path if path and not QIcon(str(path)).isNull() else None
+    _theme_animation = bool(_theme_icon and animation)
+
+
+def theme_animation_enabled():
+    return _theme_animation
+
+
 def icon_pixmap(size=64):
+    if _theme_icon:
+        source = QPixmap(str(_theme_icon))
+        if not source.isNull():
+            return source.scaled(
+                size, size,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
     pm = QPixmap(size, size)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
@@ -222,6 +242,8 @@ def icon_pixmap(size=64):
 
 
 def make_icon():
+    if _theme_icon:
+        return QIcon(str(_theme_icon))
     ic = QIcon()
     for size in (16, 24, 32, 48, 64, 128, 256):
         ic.addPixmap(icon_pixmap(size))
