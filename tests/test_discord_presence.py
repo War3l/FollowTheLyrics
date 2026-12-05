@@ -67,7 +67,6 @@ def test_listening_shows_cover_track_album_and_one_github_button():
     }
     assert activity["buttons"] == [
         {"label": "Links", "url": dp.LINKS_URL},
-        {"label": "GitHub", "url": dp.GITHUB_URL},
     ]
 
 

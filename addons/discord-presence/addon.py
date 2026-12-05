@@ -16,7 +16,6 @@ import uuid
 APP_ID = "1573301626469359647"
 NAME = "FollowTheLyrics"
 TAGLINE = "Listening with FollowTheLyrics"
-GITHUB_URL = "https://github.com/War3l/FollowTheLyrics"
 LINKS_URL = "https://linktr.ee/FollowTheLyrics"
 LOGO_URL = "https://war3l.github.io/FollowTheLyrics/img/logo.png"
 LISTENING = 2
@@ -137,7 +136,6 @@ def build_activity(track, cover=None, wall=None):
         "details": title,
         "buttons": [
             {"label": "Links", "url": LINKS_URL},
-            {"label": "GitHub", "url": GITHUB_URL},
         ],
     }
     artist = clip(track.get("artist"))
