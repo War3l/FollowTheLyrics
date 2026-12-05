@@ -800,8 +800,10 @@ class Panel(QWidget):
         screens = QGuiApplication.screens()
         choices = {"auto": "Automatic"}
         choices.update(
-            {f"screen:{i}": f"Monitor {i + 1}: {screen.name()}"
-             for i, screen in enumerate(screens)}
+            {
+                f"screen:{i}": f"Monitor {i + 1}: {screen.name()}"
+                for i, screen in enumerate(screens)
+            }
         )
         self.app.addons.screen_choices(choices, screens)
         desired = self.app.cfg.get("screen_selection", "auto")

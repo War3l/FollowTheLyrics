@@ -208,7 +208,8 @@ def icon_pixmap(size=64):
         source = QPixmap(str(_theme_icon))
         if not source.isNull():
             return source.scaled(
-                size, size,
+                size,
+                size,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
