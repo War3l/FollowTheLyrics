@@ -187,6 +187,7 @@ def test_wrong_song_gives_no_cover():
 def idle_presence():
     presence = dp.Presence.__new__(dp.Presence)
     presence.covers = {}
+    presence.log = lambda m: None
     return presence
 
 
@@ -222,3 +223,63 @@ def test_app_id_from_settings_or_default(tmp_path):
         '{"client_id": "123456789012345678"}'
     )
     assert dp.read_app_id(api) == "123456789012345678"
+
+
+def test_title_and_artist_are_cleaned_for_the_search():
+    assert dp.bare_title("Blood In Your Eyes (from GTAVI: The Album)") == (
+        "Blood In Your Eyes"
+    )
+    assert dp.bare_title("TAVI TAVI (Slowed) [Remix]") == "TAVI TAVI"
+    assert dp.first_artist("Tove Lo et Grand Theft Auto VI") == "Tove Lo"
+    assert dp.first_artist("DJ Javi26, dimeohs et ToufG") == "DJ Javi26"
+    assert dp.first_artist("Artiste - Topic") == "Artiste"
+
+
+def test_deezer_cover_comes_first():
+    def fetch(url):
+        if url.startswith(dp.DEEZER_URL):
+            return {
+                "data": [
+                    {
+                        "title": "Blood In Your Eyes (from GTAVI: The Album)",
+                        "artist": {"name": "Tove Lo"},
+                        "album": {"cover_xl": "https://img.example/dz.jpg"},
+                    }
+                ]
+            }
+        pytest.fail("iTunes should not be asked")
+
+    cover = dp.find_cover(
+        "Blood In Your Eyes (from GTAVI: The Album)",
+        "Tove Lo et Grand Theft Auto VI",
+        fetch,
+    )
+
+    assert cover == "https://img.example/dz.jpg"
+
+
+def test_itunes_is_asked_when_deezer_is_down():
+    def fetch(url):
+        if url.startswith(dp.DEEZER_URL):
+            raise OSError("offline")
+        return {
+            "results": [
+                {
+                    "trackName": "Monte le son",
+                    "artistName": "Encore une fois",
+                    "artworkUrl100": "https://img.example/e/100x100bb.jpg",
+                }
+            ]
+        }
+
+    cover = dp.find_cover("Monte le son", "Encore une fois", fetch)
+
+    assert cover == "https://img.example/e/512x512bb.jpg"
+
+
+def test_both_services_down_is_an_error():
+    def fetch(url):
+        raise OSError("offline")
+
+    with pytest.raises(OSError):
+        dp.find_cover("Monte le son", "Encore une fois", fetch)

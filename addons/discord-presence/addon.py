@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import socket
 import struct
 import sys
@@ -23,6 +24,10 @@ DRIFT_MS = 2500
 TEXT_MAX = 128
 MAX_FRAME = 1_048_576
 ITUNES_URL = "https://itunes.apple.com/search?"
+DEEZER_URL = "https://api.deezer.com/search?"
+ARTIST_SPLIT = re.compile(
+    r"\s*(?:,|&|/|;|、|\s(?:et|and|x|y|feat\.?|ft\.?|with)\s)\s*", re.I
+)
 COVER_SIZE = "512x512bb"
 COVER_CACHE = 200
 COVER_TIMEOUT = 6
@@ -60,23 +65,61 @@ def fetch_json(url):
         return json.loads(r.read().decode("utf-8"))
 
 
-def find_cover(title, artist, fetch=fetch_json):
+def bare_title(title):
+    title = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", "", str(title or ""))
+    return title.split(" - ")[0].strip() or str(title or "").strip()
+
+
+def first_artist(artist):
+    artist = re.sub(r"\s+-\s+Topic$", "", str(artist or "").strip())
+    return ARTIST_SPLIT.split(artist)[0].strip()
+
+
+def deezer_covers(title, artist, fetch):
+    query = urllib.parse.urlencode({"q": f"{artist} {title}", "limit": 10})
+    for item in fetch(DEEZER_URL + query).get("data") or []:
+        album = item.get("album") or {}
+        art = str(album.get("cover_xl") or album.get("cover_big") or "")
+        name = (item.get("artist") or {}).get("name")
+        if art.startswith("https://"):
+            yield item.get("title"), name, art
+
+
+def itunes_covers(title, artist, fetch):
     query = urllib.parse.urlencode(
         {
-            "term": f"{artist} {title}".strip(),
+            "term": f"{artist} {title}",
             "media": "music",
             "entity": "song",
-            "limit": 8,
+            "limit": 10,
         }
     )
     for item in fetch(ITUNES_URL + query).get("results") or []:
         art = str(item.get("artworkUrl100") or "")
-        if not art.startswith("https://"):
-            continue
-        if same_name(title, item.get("trackName")) and same_name(
-            artist, item.get("artistName")
-        ):
-            return art.replace("100x100bb", COVER_SIZE)
+        if art.startswith("https://"):
+            yield (
+                item.get("trackName"),
+                item.get("artistName"),
+                art.replace("100x100bb", COVER_SIZE),
+            )
+
+
+def find_cover(title, artist, fetch=fetch_json):
+    song, singer = bare_title(title), first_artist(artist)
+    if not song:
+        return None
+    failed = 0
+    for source in (deezer_covers, itunes_covers):
+        try:
+            for found_title, found_artist, art in source(song, singer, fetch):
+                if same_name(song, bare_title(found_title)) and (
+                    not singer or same_name(singer, found_artist)
+                ):
+                    return art
+        except (OSError, ValueError):
+            failed += 1
+    if failed == 2:
+        raise OSError("no cover service answered")
     return None
 
 
@@ -273,8 +316,11 @@ class Presence:
         if key not in self.covers:
             try:
                 self.covers[key] = self.find(title, artist)
-            except (OSError, ValueError):
+            except (OSError, ValueError) as exc:
+                self.log(f"cover lookup failed: {exc}")
                 return None
+            if self.covers[key] is None:
+                self.log(f"no cover found for {artist} - {title}")
             if len(self.covers) > COVER_CACHE:
                 self.covers.pop(next(iter(self.covers)))
         return self.covers[key]

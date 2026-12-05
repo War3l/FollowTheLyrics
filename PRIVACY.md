@@ -9,7 +9,7 @@ computer.
 | A track starts | Its title, artist, album and duration | NetEase Cloud Music (`music.163.com`) and LRCLIB (`lrclib.net`) | No, this is the core of the app. Quitting the app stops all requests |
 | Word timing is missing | The title, artist and duration | LiriQo (`api.liriqo-alfarrizi.my.id`) | Yes: **Music** page |
 | Translation is on | The text of the lyrics shown | Google Translate (`translate.googleapis.com`) | Yes: **Music** page |
-| The Discord Rich Presence add-on is installed and your player gives no cover | Its title and artist, to find the cover shown on Discord | Apple iTunes Search (`itunes.apple.com`) | Yes: remove or turn off the add-on |
+| The Discord Rich Presence add-on is installed and your player gives no cover | Its title and artist, to find the cover shown on Discord | Deezer (`api.deezer.com`), then Apple iTunes Search (`itunes.apple.com`) | Yes: remove or turn off the add-on |
 | From time to time | A plain "what is the latest version?" request | GitHub (`api.github.com`) | No |
 | You click **Update** | The download of the new program | GitHub | Yes: do not click |
 
