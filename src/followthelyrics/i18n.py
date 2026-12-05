@@ -1866,6 +1866,22 @@ TEXTS: dict[str, tuple[str, str, str]] = {
         "Cyberpunk 2077",
         "赛博朋克 2077",
     ),
+    "Tous": ("All", "Todos", "全部"),
+    "Fonctions": ("Features", "Funciones", "功能"),
+    "Vérifiés": ("Verified", "Verificados", "已验证"),
+    "Plus téléchargés": ("Most downloaded", "Más descargados", "下载最多"),
+    "A → Z": ("A → Z", "A → Z", "A → Z"),
+    "Rechercher un add-on, un auteur ou un #tag…": (
+        "Search add-ons, authors or #tags…",
+        "Busca complementos, autores o #etiquetas…",
+        "搜索插件、作者或 #标签…",
+    ),
+    "{} téléchargements": ("{} downloads", "{} descargas", "{} 次下载"),
+    "Aucun add-on ne correspond.": (
+        "No add-on matches.",
+        "Ningún complemento coincide.",
+        "没有匹配的插件。",
+    ),
     "Fonction": ("Feature", "Función", "功能"),
     "Téléchargement": ("Download", "Descarga", "下载"),
     "Utilisateur vérifié": (

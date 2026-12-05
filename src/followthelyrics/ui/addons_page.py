@@ -4,7 +4,9 @@ import os
 import tempfile
 from pathlib import Path
 
+from PyQt6.QtCore import QEvent
 from PyQt6.QtCore import QPointF
+from PyQt6.QtCore import QPropertyAnimation
 from PyQt6.QtCore import QRectF
 from PyQt6.QtCore import Qt
 from PyQt6.QtCore import QThread
@@ -15,15 +17,19 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtGui import QFont
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPainterPath
+from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtGui import QPolygonF
-from PyQt6.QtWidgets import QDialog
+from PyQt6.QtWidgets import QAbstractButton
 from PyQt6.QtWidgets import QFileDialog
 from PyQt6.QtWidgets import QFrame
+from PyQt6.QtWidgets import QGraphicsOpacityEffect
 from PyQt6.QtWidgets import QGridLayout
 from PyQt6.QtWidgets import QHBoxLayout
 from PyQt6.QtWidgets import QLabel
+from PyQt6.QtWidgets import QLineEdit
 from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QPushButton
 from PyQt6.QtWidgets import QScrollArea
 from PyQt6.QtWidgets import QVBoxLayout
 from PyQt6.QtWidgets import QWidget
@@ -224,6 +230,195 @@ class AddonTile(QFrame):
         p.end()
 
 
+def fmt_count(n):
+    if n < 1000:
+        return str(n)
+    if n < 1_000_000:
+        return f"{n / 1000:.1f}".rstrip("0").rstrip(".") + " k"
+    return f"{n / 1_000_000:.1f}".rstrip("0").rstrip(".") + " M"
+
+
+TAG_STYLE = (
+    "QPushButton { background: rgba(255,255,255,0.07); "
+    "border: 1px solid rgba(255,255,255,0.14); border-radius: 11px; "
+    "padding: 3px 10px; color: #c9c9ce; font-size: 12px; } "
+    "QPushButton:hover { color: #ffffff; "
+    "border-color: rgba(255,255,255,0.32); }"
+)
+
+
+def tag_chip(tag, on_click):
+    b = QPushButton(f"#{tag}")
+    b.setStyleSheet(TAG_STYLE)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.clicked.connect(lambda _=False, t=tag: on_click(t))
+    return b
+
+
+class Picture(QWidget):
+    def __init__(self, radius=14, top_only=False, ratio=0.5):
+        super().__init__()
+        self.radius = radius
+        self.top_only = top_only
+        self.ratio = ratio
+        self.pm = None
+        self.setMinimumWidth(10)
+
+    def set_data(self, data):
+        pm = QPixmap()
+        if data and pm.loadFromData(data) and pm.width():
+            self.pm = pm
+            self.ratio = pm.height() / pm.width()
+            self.fit()
+            self.update()
+
+    def fit(self):
+        self.setFixedHeight(max(1, int(self.width() * self.ratio)))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        w, h = self.width(), self.height()
+        r = self.radius
+        path = QPainterPath()
+        path.addRoundedRect(
+            QRectF(0, 0, w, h + (r if self.top_only else 0)), r, r
+        )
+        box = QPainterPath()
+        box.addRect(QRectF(0, 0, w, h))
+        p.setClipPath(path.intersected(box))
+        p.fillRect(0, 0, w, h, QColor("#0b0b0d"))
+        if self.pm is not None:
+            img = self.pm.scaled(
+                w,
+                h,
+                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            p.drawPixmap((w - img.width()) // 2, (h - img.height()) // 2, img)
+        else:
+            size = min(64, h // 3)
+            widgets.draw_logo_glow(
+                p, QRectF((w - size) / 2, (h - size) / 2, size, size)
+            )
+        p.end()
+
+
+class CloseButton(QAbstractButton):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(38, 38)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(i18n.tr("Fermer"))
+
+    def enterEvent(self, event):
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        hot = self.underMouse()
+        p.setPen(QPen(QColor(255, 255, 255, 70), 1))
+        p.setBrush(QColor(255, 255, 255, 46) if hot else QColor(0, 0, 0, 165))
+        p.drawEllipse(QRectF(0.5, 0.5, 37, 37))
+        pen = QPen(QColor("#ffffff"), 2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        p.drawLine(QPointF(14, 14), QPointF(24, 24))
+        p.drawLine(QPointF(24, 14), QPointF(14, 24))
+        p.end()
+
+
+class Sheet(QWidget):
+    def __init__(self, host):
+        super().__init__(host)
+        self.host = host
+        host.installEventFilter(self)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.card = QFrame(self)
+        self.card.setObjectName("AddonSheet")
+        self.card.setStyleSheet(
+            "QFrame#AddonSheet { background: #0e0e10; "
+            "border: 1px solid rgba(255,255,255,0.16); border-radius: 24px; }"
+        )
+        outer = QVBoxLayout(self.card)
+        outer.setContentsMargins(1, 1, 1, 1)
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setFrameShape(QFrame.Shape.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.body = QWidget()
+        self.body.setObjectName("Content")
+        self.lay = QVBoxLayout(self.body)
+        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setSpacing(0)
+        self.area.setWidget(self.body)
+        outer.addWidget(self.area)
+        self.close_btn = CloseButton(self.card)
+        self.close_btn.clicked.connect(self.dismiss)
+        self.fade = None
+
+    def place(self):
+        self.setGeometry(self.host.rect())
+        w = min(840, self.width() - 64)
+        h = self.height() - 48
+        self.card.setGeometry((self.width() - w) // 2, 24, w, h)
+        self.close_btn.move(w - 38 - 16, 16)
+        self.close_btn.raise_()
+
+    def eventFilter(self, obj, event):
+        if obj is self.host and event.type() == QEvent.Type.Resize:
+            self.place()
+        return False
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(0, 0, 0, 175))
+        p.end()
+
+    def mousePressEvent(self, event):
+        if not self.card.geometry().contains(event.position().toPoint()):
+            self.dismiss()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self.dismiss()
+        else:
+            super().keyPressEvent(event)
+
+    def open(self):
+        self.place()
+        effect = QGraphicsOpacityEffect(self)
+        effect.setOpacity(0.0)
+        self.setGraphicsEffect(effect)
+        self.show()
+        self.raise_()
+        self.setFocus()
+        self.fade = QPropertyAnimation(effect, b"opacity", self)
+        self.fade.setDuration(180)
+        self.fade.setStartValue(0.0)
+        self.fade.setEndValue(1.0)
+        self.fade.finished.connect(lambda: self.setGraphicsEffect(None))
+        self.fade.start()
+
+    def dismiss(self):
+        self.host.removeEventFilter(self)
+        self.hide()
+        self.deleteLater()
+
+
 class AddonsPage:
     def __init__(self, app, card, button, hbox):
         self.app = app
@@ -234,26 +429,58 @@ class AddonsPage:
         self.listing = cat.Listing([], frozenset({cat.OWNER}))
         self.loaded = False
         self.tasks = set()
-        self.dialog = None
         self.images = {}
+        self.sheet = None
 
     def cards(self):
-        top = self.Card(
-            i18n.tr("Catalogue"),
-            i18n.tr(
-                "Des add-ons faits par la communauté. Ceux des auteurs "
-                "vérifiés sont relus et sûrs ; les autres, installe-les "
-                "seulement si tu leur fais confiance."
-            ),
+        top = self.Card(i18n.tr("Catalogue"))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(
+            i18n.tr("Rechercher un add-on, un auteur ou un #tag…")
         )
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(lambda _t: self.render_grid())
+        top.add(self.search)
+        self.category = widgets.Segmented(
+            {
+                "all": i18n.tr("Tous"),
+                "game": i18n.tr("Jeux"),
+                "ftl": i18n.tr("Fonctions"),
+                "verified": i18n.tr("Vérifiés"),
+            }
+        )
+        self.category.changed.connect(lambda _k: self.render_grid())
+        self.order = widgets.Segmented(
+            {
+                "popular": i18n.tr("Plus téléchargés"),
+                "name": i18n.tr("A → Z"),
+            }
+        )
+        self.order.changed.connect(lambda _k: self.render_grid())
+        filters = QWidget()
+        row = QHBoxLayout(filters)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(10)
+        row.addWidget(self.category)
+        row.addStretch(1)
+        row.addWidget(self.order)
+        top.add(filters)
         self.refresh_btn = self.button(i18n.tr("Actualiser"))
         self.refresh_btn.clicked.connect(self.refresh)
         site = self.button(i18n.tr("Voir le site des add-ons"))
         site.clicked.connect(lambda: self.open_url(cat.SITE_URL))
         zip_btn = self.button(i18n.tr("Installer un ZIP"))
         zip_btn.clicked.connect(self.install_zip)
-        top.add(self.hbox(self.refresh_btn, site, zip_btn))
-        self.status = top.add(label(i18n.tr("Pas encore chargé.")))
+        self.status = label(i18n.tr("Pas encore chargé."), "hint", False)
+        foot = QWidget()
+        line = QHBoxLayout(foot)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(10)
+        line.addWidget(self.status)
+        line.addStretch(1)
+        for b in (self.refresh_btn, site, zip_btn):
+            line.addWidget(b)
+        top.add(foot)
         self.list_box = QWidget()
         self.list_lay = QGridLayout(self.list_box)
         self.list_lay.setContentsMargins(0, 0, 0, 0)
@@ -328,13 +555,63 @@ class AddonsPage:
             if n
             else i18n.tr("Aucun add-on publié pour l'instant.")
         )
+        self.render_grid()
+
+    def matches(self, addon, words, category):
+        verified = self.listing.is_verified(addon.author)
+        if category == "game" and addon.kind != "game":
+            return False
+        if category == "ftl" and addon.kind == "game":
+            return False
+        if category == "verified" and not verified:
+            return False
+        hay = " ".join(
+            [
+                addon.name,
+                addon.description,
+                addon.author,
+                cat.INTEGRATIONS.get(addon.integration, ""),
+                " ".join(addon.tags),
+            ]
+        ).lower()
+        for word in words:
+            if word.startswith("#"):
+                if not any(t.startswith(word[1:]) for t in addon.tags):
+                    return False
+            elif word not in hay:
+                return False
+        return True
+
+    def render_grid(self):
+        if not hasattr(self, "list_lay"):
+            return
+        words = self.search.text().lower().split()
+        category = self.category.keys[self.category.index]
+        listing = self.listing
+        shown = [a for a in listing.addons if self.matches(a, words, category)]
+        if self.order.keys[self.order.index] == "popular":
+            shown.sort(
+                key=lambda a: (
+                    -listing.downloads_of(a.id),
+                    not listing.is_verified(a.author),
+                    a.name.lower(),
+                )
+            )
+        else:
+            shown.sort(key=lambda a: a.name.lower())
         self.clear(self.list_lay)
-        ordered = sorted(
-            listing.addons,
-            key=lambda a: (not listing.is_verified(a.author), a.name.lower()),
-        )
-        for n, addon in enumerate(ordered):
+        for n, addon in enumerate(shown):
             self.list_lay.addWidget(self.entry_card(addon), n // 2, n % 2)
+        if listing.addons and not shown:
+            self.list_lay.addWidget(
+                label(i18n.tr("Aucun add-on ne correspond."), "empty"), 0, 0
+            )
+
+    def search_tag(self, tag):
+        if self.sheet is not None:
+            self.sheet.dismiss()
+        self.category.set_value("all")
+        self.search.setText(f"#{tag}")
 
     def local(self, addon):
         return self.app.addons.get(addon.id)
@@ -393,6 +670,35 @@ class AddonsPage:
         lay.addStretch(1)
         return row
 
+    def meta_text(self, addon):
+        parts = [f"v{addon.version}"]
+        n = self.listing.downloads_of(addon.id)
+        parts.append(i18n.tr("{} téléchargements").format(fmt_count(n)))
+        return "  ·  ".join(parts)
+
+    def tags_row(self, tags, limit=8):
+        row = QWidget()
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        for tag in tags[:limit]:
+            lay.addWidget(tag_chip(tag, self.search_tag))
+        lay.addStretch(1)
+        return row
+
+    def action_button(self, addon, after=None):
+        text, enabled = self.action_text(addon)
+        act = self.button(text, "main" if enabled else "ghost")
+        act.setEnabled(enabled)
+
+        def go(_=False, a=addon):
+            if after is not None:
+                after()
+            self.get(a)
+
+        act.clicked.connect(go)
+        return act
+
     def entry_card(self, addon):
         tile = AddonTile(
             addon, self.kind_text(addon), lambda a=addon: self.details(a)
@@ -403,7 +709,7 @@ class AddonsPage:
         name = label(addon.name, "cardtitle", False)
         name.setStyleSheet("font-size: 21px; font-weight: 700;")
         tile.lay.addWidget(name)
-        tile.lay.addWidget(label(f"v{addon.version}", "hint", False))
+        tile.lay.addWidget(label(self.meta_text(addon), "hint", False))
         tile.lay.addWidget(self.by_line(addon.author))
         short = addon.description.split("\n", 1)[0]
         if len(short) > 190:
@@ -411,98 +717,74 @@ class AddonsPage:
         desc = label(short)
         desc.setStyleSheet("font-size: 13px;")
         tile.lay.addWidget(desc)
+        if addon.tags:
+            tile.lay.addWidget(self.tags_row(addon.tags, 4))
         tile.lay.addStretch(1)
-        text, enabled = self.action_text(addon)
-        act = self.button(text, "main" if enabled else "ghost")
-        act.setEnabled(enabled)
-        act.clicked.connect(lambda _=False, a=addon: self.get(a))
-        tile.lay.addWidget(self.hbox(act))
+        tile.lay.addWidget(self.hbox(self.action_button(addon)))
         return tile
 
     def details(self, addon):
-        d = QDialog(self.installed.window())
-        d.setWindowTitle(addon.name)
-        d.setObjectName("AddonDialog")
-        d.setStyleSheet("QDialog#AddonDialog { background: #121214; }")
-        d.resize(760, 720)
-        outer = QVBoxLayout(d)
-        outer.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
+        if self.sheet is not None:
+            self.sheet.dismiss()
+        sheet = Sheet(self.installed.window())
+        self.sheet = sheet
+        sheet.destroyed.connect(lambda: setattr(self, "sheet", None))
+        gallery = addon.gallery()
+        banner = Picture(radius=23, top_only=True)
+        sheet.lay.addWidget(banner)
+        if gallery:
+            self.load_image(gallery[0], banner.set_data)
         inner = QWidget()
-        inner.setObjectName("Content")
         lay = QVBoxLayout(inner)
-        lay.setContentsMargins(24, 22, 24, 22)
+        lay.setContentsMargins(30, 24, 30, 30)
         lay.setSpacing(12)
-        scroll.setWidget(inner)
-        outer.addWidget(scroll)
-        pics = []
-        for _url in addon.gallery():
-            pic = QLabel()
-            pic.hide()
-            pics.append(pic)
-        title = label(f"{addon.name}  ·  v{addon.version}", "cardtitle", False)
-        title.setStyleSheet("font-size: 22px; font-weight: 700;")
+        sheet.lay.addWidget(inner)
+        kind = label(self.kind_text(addon).upper(), "hint", False)
+        kind.setStyleSheet("letter-spacing: 1px; font-weight: 700;")
+        lay.addWidget(kind)
+        title = label(addon.name, "cardtitle", False)
+        title.setStyleSheet("font-size: 28px; font-weight: 700;")
         lay.addWidget(title)
+        lay.addWidget(label(self.meta_text(addon), "hint", False))
         lay.addWidget(self.by_line(addon.author))
-        lay.addWidget(label(addon.description, "text"))
-        if addon.credits:
-            lay.addWidget(label(i18n.tr("Crédits : {}").format(addon.credits)))
-        if addon.instructions:
-            lay.addWidget(label(addon.instructions))
-        if not self.listing.is_verified(addon.author):
-            lay.addWidget(
-                label(
-                    i18n.tr(
-                        "Cet auteur n'est pas vérifié. Un add-on peut lire "
-                        "tes fichiers et utiliser internet : installe-le "
-                        "seulement si tu lui fais confiance."
-                    )
-                )
-            )
-        row = []
-        text, enabled = self.action_text(addon)
-        act = self.button(text, "main")
-        act.setEnabled(enabled)
-        act.clicked.connect(lambda: self.accept_and_get(d, addon))
-        row.append(act)
+        if addon.tags:
+            lay.addWidget(self.tags_row(addon.tags))
+        row = [self.action_button(addon, sheet.dismiss)]
         if addon.homepage:
             page = self.button(i18n.tr("Page de l'add-on"))
             page.clicked.connect(lambda: self.open_url(addon.homepage))
             row.append(page)
+        lay.addSpacing(4)
         lay.addWidget(self.hbox(*row))
-        for n, (url, pic) in enumerate(zip(addon.gallery(), pics, strict=True)):
-            if n == 0:
-                lay.insertWidget(0, pic)
-            else:
-                lay.addWidget(pic)
-            self.load_image(url, lambda data, t=pic: self.set_image(t, data))
-        lay.addStretch(1)
-        self.dialog = d
-        d.show()
-
-    def accept_and_get(self, dialog, addon):
-        dialog.accept()
-        self.get(addon)
+        lay.addSpacing(6)
+        desc = label(addon.description, "text")
+        desc.setStyleSheet("font-size: 14px;")
+        lay.addWidget(desc)
+        for url in gallery[1:]:
+            pic = Picture()
+            lay.addWidget(pic)
+            self.load_image(url, pic.set_data)
+        if addon.instructions:
+            lay.addWidget(label(addon.instructions))
+        if addon.credits:
+            lay.addWidget(label(i18n.tr("Crédits : {}").format(addon.credits)))
+        if not self.listing.is_verified(addon.author):
+            warn = label(
+                i18n.tr(
+                    "Cet auteur n'est pas vérifié. Un add-on peut lire "
+                    "tes fichiers et utiliser internet : installe-le "
+                    "seulement si tu lui fais confiance."
+                )
+            )
+            warn.setStyleSheet(f"color: {WARN};")
+            lay.addWidget(warn)
+        sheet.lay.addStretch(1)
+        sheet.open()
 
     def fetch_image(self, url):
         with self.catalogue._open(url) as reply:
             data = reply.read(MAX_IMAGE + 1)
         return data if len(data) <= MAX_IMAGE else b""
-
-    @staticmethod
-    def set_image(target, data):
-        pm = QPixmap()
-        if data and pm.loadFromData(data):
-            target.setPixmap(
-                pm.scaledToWidth(
-                    700, Qt.TransformationMode.SmoothTransformation
-                )
-            )
-            target.show()
 
     def trusted(self, addon):
         if self.listing.is_verified(addon.author):

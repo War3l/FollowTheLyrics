@@ -151,9 +151,24 @@ def test_local_catalogue_download(tmp_path, monkeypatch):
     c = cat.Catalogue()
     listing = c.fetch()
     assert listing.is_verified("ValleryJS")
+    assert listing.downloads == {}
+    (tmp_path / "downloads.json").write_text('{"downloads": {"hello": 7}}')
+    assert c.fetch().downloads_of("hello") == 7
     out = tmp_path / "out" / "hello.zip"
     c.download(listing.addons[0], out)
     assert out.read_bytes() == z.read_bytes()
+
+
+def test_catalogue_tags():
+    items = cat.parse(
+        {"addons": [entry(tags=["#Game", "discord", "bad tag", "game", 3])]}
+    )
+    assert items[0].tags == ("game", "discord")
+    with pytest.raises(cat.CatalogueError):
+        cat.parse({"addons": [entry(tags="game")]})
+    assert cat.parse_downloads({"downloads": {"a": 3, "b": -1, "c": True}}) == {
+        "a": 3
+    }
 
 
 def test_newer():

@@ -7,6 +7,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from dataclasses import field as dc_field
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -14,6 +15,7 @@ REPO = "War3l/FollowTheLyrics-Addons"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main"
 CATALOGUE_URL = f"{RAW}/catalog.json"
 VERIFIED_URL = f"{RAW}/verified.json"
+DOWNLOADS_URL = f"{RAW}/downloads.json"
 SITE_URL = "https://war3l.github.io/FollowTheLyrics-Addons/"
 SUBMIT_URL = f"https://github.com/{REPO}/issues/new?template=submit-addon.yml"
 OWNER = "war3l"
@@ -23,6 +25,8 @@ KINDS = ("ftl", "game", "external")
 INTEGRATIONS = {"cyberpunk-2077": "Cyberpunk 2077"}
 ID_RE = r"[a-z0-9][a-z0-9_-]{1,63}"
 LOGIN_RE = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
+TAG_RE = r"[a-z0-9][a-z0-9-]{0,23}"
+MAX_TAGS = 8
 
 
 def is_newer(installed: str, available: str) -> bool:
@@ -62,6 +66,7 @@ class CatalogueAddon:
     credits: str = ""
     min_app: str = ""
     images: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
 
     def gallery(self) -> tuple[str, ...]:
         return self.images or ((self.image,) if self.image else ())
@@ -71,6 +76,10 @@ class CatalogueAddon:
 class Listing:
     addons: list[CatalogueAddon]
     verified: frozenset[str]
+    downloads: dict[str, int] = dc_field(default_factory=dict)
+
+    def downloads_of(self, addon_id: str) -> int:
+        return self.downloads.get(addon_id, 0)
 
     def is_verified(self, login: str) -> bool:
         return bool(login) and login.lower() in self.verified
@@ -81,6 +90,33 @@ def _text(item, field, limit=4000):
     if not isinstance(value, str):
         raise CatalogueError(f"Invalid add-on {field}")
     return value.strip()[:limit]
+
+
+def clean_tags(value) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        raise CatalogueError("Invalid add-on tags")
+    out: list[str] = []
+    for raw in value:
+        if not isinstance(raw, str):
+            continue
+        tag = raw.strip().lstrip("#").lower()
+        if re.fullmatch(TAG_RE, tag) and tag not in out:
+            out.append(tag)
+    return tuple(out[:MAX_TAGS])
+
+
+def parse_downloads(payload: object) -> dict[str, int]:
+    counts = payload.get("downloads") if isinstance(payload, dict) else None
+    if not isinstance(counts, dict):
+        return {}
+    return {
+        k: v
+        for k, v in counts.items()
+        if isinstance(k, str)
+        and isinstance(v, int)
+        and not isinstance(v, bool)
+        and v >= 0
+    }
 
 
 def _link(value, local):
@@ -144,6 +180,7 @@ def parse(payload: object, local: bool = False) -> list[CatalogueAddon]:
                 credits=_text(item, "credits", 500),
                 min_app=_text(item, "min_app", 32),
                 images=tuple(_link(u.strip(), local) for u in pics[:6]),
+                tags=clean_tags(item.get("tags", [])),
             )
         )
     return items
@@ -167,10 +204,16 @@ class Catalogue:
         self.local = bool(override) and url is None
         self.url = url or override or CATALOGUE_URL
         self.opener = opener or urllib.request.urlopen
+        local_file = self._is_file(self.url)
         self.verified_url = (
             str(self._path(self.url).with_name("verified.json"))
-            if self._is_file(self.url)
+            if local_file
             else VERIFIED_URL
+        )
+        self.downloads_url = (
+            str(self._path(self.url).with_name("downloads.json"))
+            if local_file
+            else DOWNLOADS_URL
         )
 
     def _is_file(self, url: str) -> bool:
@@ -220,7 +263,11 @@ class Catalogue:
             verified = parse_verified(self._json(self.verified_url))
         except (OSError, CatalogueError, urllib.error.URLError):
             verified = frozenset({OWNER})
-        return Listing(addons, verified)
+        try:
+            downloads = parse_downloads(self._json(self.downloads_url))
+        except (OSError, CatalogueError, urllib.error.URLError):
+            downloads = {}
+        return Listing(addons, verified, downloads)
 
     def download(self, addon: CatalogueAddon, destination: str | Path) -> None:
         destination = Path(destination)
