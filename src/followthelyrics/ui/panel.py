@@ -498,7 +498,9 @@ class Panel(QWidget):
                     control.setMaxLength(2048)
                     control.editingFinished.connect(
                         lambda field=control, addon=info.id, setting=key: (
-                            self.save_addon_setting(\n                                addon, setting, field.text()\n                            )
+                            self.save_addon_setting(
+                                addon, setting, field.text()
+                            )
                         )
                     )
                 pages[page].add_row(item.get("label") or key, control)
