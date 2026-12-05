@@ -17,6 +17,7 @@ APP_ID = "1573301626469359647"
 NAME = "FollowTheLyrics"
 TAGLINE = "Listening with FollowTheLyrics"
 GITHUB_URL = "https://github.com/War3l/FollowTheLyrics"
+LINKS_URL = "https://linktr.ee/FollowTheLyrics"
 LOGO_URL = "https://war3l.github.io/FollowTheLyrics/img/logo.png"
 LISTENING = 2
 MIN_GAP = 4.0
@@ -134,7 +135,10 @@ def build_activity(track, cover=None, wall=None):
     activity = {
         "type": LISTENING,
         "details": title,
-        "buttons": [{"label": "GitHub", "url": GITHUB_URL}],
+        "buttons": [
+            {"label": "Links", "url": LINKS_URL},
+            {"label": "GitHub", "url": GITHUB_URL},
+        ],
     }
     artist = clip(track.get("artist"))
     if artist:

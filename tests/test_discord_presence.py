@@ -65,7 +65,10 @@ def test_listening_shows_cover_track_album_and_one_github_button():
         "small_image": dp.LOGO_URL,
         "small_text": dp.NAME,
     }
-    assert activity["buttons"] == [{"label": "GitHub", "url": dp.GITHUB_URL}]
+    assert activity["buttons"] == [
+        {"label": "Links", "url": dp.LINKS_URL},
+        {"label": "GitHub", "url": dp.GITHUB_URL},
+    ]
 
 
 def test_no_cover_keeps_the_logo():
