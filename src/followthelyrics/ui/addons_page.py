@@ -998,7 +998,7 @@ class AddonsPage:
         layout.addWidget(buttons)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        changes = {}
+        changes: dict[str, bool | str] = {}
         for key, field in widgets_by_key.items():
             if key in color_values:
                 changes[key] = color_values[key]
