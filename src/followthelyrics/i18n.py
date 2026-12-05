@@ -1866,6 +1866,8 @@ TEXTS: dict[str, tuple[str, str, str]] = {
         "Cyberpunk 2077",
         "赛博朋克 2077",
     ),
+    "Fonction": ("Feature", "Función", "功能"),
+    "Téléchargement": ("Download", "Descarga", "下载"),
     "Utilisateur vérifié": (
         "Verified user",
         "Usuario verificado",
