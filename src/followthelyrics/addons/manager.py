@@ -464,6 +464,62 @@ class AddonManager:
         self.state[f"external:{addon_id}"] = {"downloaded": version}
         self._write_state()
 
+    def prepare_lyrics(self, lines) -> None:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_prepare_lyrics", None)
+            if callable(callback):
+                try:
+                    callback(lines)
+                except Exception as exc:
+                    self.errors[addon_id] = str(exc)
+                    logger.exception(
+                        "Add-on %s failed preparing lyrics", addon_id
+                    )
+
+    def render_text_effects(self, painter, path) -> None:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_text_effects", None)
+            if callable(callback):
+                painter.save()
+                try:
+                    callback(painter, path)
+                except Exception as exc:
+                    self.errors[addon_id] = str(exc)
+                    logger.exception(
+                        "Add-on %s failed rendering text", addon_id
+                    )
+                finally:
+                    painter.restore()
+
+    def hud_active(self, context: dict) -> bool:
+        active = False
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_hud_active", None)
+            if callable(callback):
+                try:
+                    active = bool(callback(context)) or active
+                except Exception as exc:
+                    self.errors[addon_id] = str(exc)
+                    logger.exception(
+                        "Add-on %s failed checking HUD", addon_id
+                    )
+        return active
+
+    def render_hud(self, painter, context: dict) -> None:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_render_hud", None)
+            if callable(callback):
+                painter.save()
+                try:
+                    callback(painter, context)
+                except Exception as exc:
+                    self.errors[addon_id] = str(exc)
+                    logger.exception(
+                        "Add-on %s failed rendering HUD", addon_id
+                    )
+                finally:
+                    painter.restore()
+
     def emit(self, callback_name: str, *args) -> None:
         if callback_name not in EVENTS:
             raise AddonError("Unsupported add-on event")
