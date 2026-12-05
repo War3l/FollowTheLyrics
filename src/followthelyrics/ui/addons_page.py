@@ -22,6 +22,7 @@ from PyQt6.QtGui import QPixmap
 from PyQt6.QtGui import QPolygonF
 from PyQt6.QtWidgets import QAbstractButton
 from PyQt6.QtWidgets import QCheckBox
+from PyQt6.QtWidgets import QColorDialog
 from PyQt6.QtWidgets import QDialog
 from PyQt6.QtWidgets import QDialogButtonBox
 from PyQt6.QtWidgets import QFileDialog
@@ -948,6 +949,12 @@ class AddonsPage:
             line.addWidget(remove)
             self.installed_lay.addWidget(row)
 
+    def choose_dialog_color(self, dialog, control, values, key):
+        selected = QColorDialog.getColor(QColor(values[key]), dialog)
+        if selected.isValid():
+            values[key] = selected.name()
+            control.setText(values[key].upper())
+
     def configure(self, addon_id):
         definitions = self.app.addons.setting_definitions(addon_id)
         values = self.app.addons.get_settings(addon_id)
@@ -955,7 +962,8 @@ class AddonsPage:
         dialog.setWindowTitle("Add-on settings")
         layout = QVBoxLayout(dialog)
         fields = QFormLayout()
-        widgets_by_key: dict[str, QCheckBox | QLineEdit] = {}
+        widgets_by_key: dict[str, QCheckBox | QLineEdit | QPushButton] = {}
+        color_values: dict[str, str] = {}
         for item in definitions:
             key = item["key"]
             if item["type"] == "boolean":
@@ -963,6 +971,18 @@ class AddonsPage:
                 checkbox.setChecked(values[key])
                 fields.addRow(item.get("label") or key, checkbox)
                 widgets_by_key[key] = checkbox
+            elif item["type"] == "color":
+                color_values[key] = str(values[key])
+                picker = QPushButton(str(values[key]).upper())
+                picker.clicked.connect(
+                    lambda _=False, setting=key, control=picker: (
+                        self.choose_dialog_color(
+                            dialog, control, color_values, setting
+                        )
+                    )
+                )
+                fields.addRow(item.get("label") or key, picker)
+                widgets_by_key[key] = picker
             else:
                 text_field = QLineEdit(values[key])
                 text_field.setMaxLength(2048)
@@ -978,13 +998,14 @@ class AddonsPage:
         layout.addWidget(buttons)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        changes = {}
+        changes: dict[str, bool | str] = {}
         for key, field in widgets_by_key.items():
-            changes[key] = (
-                field.isChecked()
-                if isinstance(field, QCheckBox)
-                else field.text()
-            )
+            if key in color_values:
+                changes[key] = color_values[key]
+            elif isinstance(field, QCheckBox):
+                changes[key] = field.isChecked()
+            elif isinstance(field, QLineEdit):
+                changes[key] = field.text()
         try:
             self.app.addons.set_settings(addon_id, changes)
         except Exception as exc:

@@ -13,6 +13,7 @@ from pathlib import PurePosixPath
 from types import ModuleType
 
 from PyQt6.QtCore import QRect
+from PyQt6.QtGui import QBrush
 
 from followthelyrics.addons.catalogue import INTEGRATIONS
 from followthelyrics.addons.catalogue import LOGIN_RE
@@ -143,7 +144,7 @@ class AddonManager:
                 not isinstance(key, str)
                 or not SETTING_KEY.fullmatch(key)
                 or key in keys
-                or kind not in ("text", "boolean")
+                or kind not in ("text", "boolean", "color")
             ):
                 raise AddonError("Invalid add-on setting")
             if not isinstance(option.get("label", ""), str):
@@ -163,6 +164,11 @@ class AddonManager:
                 raise AddonError("Invalid add-on setting default")
             if isinstance(default, str) and len(default) > 2048:
                 raise AddonError("Add-on setting default is too long")
+            if kind == "color" and (
+                not isinstance(default, str)
+                or not re.fullmatch(r"#[0-9a-fA-F]{6}", default)
+            ):
+                raise AddonError("Invalid add-on colour default")
             keys.add(key)
         author = data.get("author", "")
         if not isinstance(author, str) or (
@@ -214,6 +220,11 @@ class AddonManager:
                 raise AddonError(f"Invalid value for {key}")
             if isinstance(value, str) and len(value) > 2048:
                 raise AddonError(f"Setting too long: {key}")
+            if item["type"] == "color" and (
+                not isinstance(value, str)
+                or not re.fullmatch(r"#[0-9a-fA-F]{6}", value)
+            ):
+                raise AddonError(f"Invalid colour: {key}")
         values = self.get_settings(addon_id)
         values.update(changes)
         state = self.state.setdefault(addon_id, {})
@@ -542,6 +553,28 @@ class AddonManager:
                     logger.exception(
                         "Add-on %s failed preparing lyrics", addon_id
                     )
+
+    def text_style(self, brush, glow):
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_text_style", None)
+            if not callable(callback):
+                continue
+            try:
+                result = callback(brush, glow)
+                if result is None:
+                    continue
+                new_brush, new_glow = result
+                if (
+                    not isinstance(new_brush, QBrush)
+                    or not isinstance(new_glow, (int, float))
+                    or not 0 <= new_glow <= 20
+                ):
+                    raise ValueError("Invalid text style")
+                brush, glow = new_brush, float(new_glow)
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception("Add-on %s failed styling text", addon_id)
+        return brush, glow
 
     def render_text_effects(self, painter, path) -> None:
         for addon_id, module in list(self.modules.items()):

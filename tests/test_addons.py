@@ -5,6 +5,8 @@ import zipfile
 import pytest
 from PyQt6.QtCore import QRect
 from PyQt6.QtCore import QRectF
+from PyQt6.QtGui import QBrush
+from PyQt6.QtGui import QColor
 
 from followthelyrics.addons import catalogue as cat
 from followthelyrics.addons.manager import AddonError
@@ -410,4 +412,38 @@ def test_monitor_callbacks_and_theme_icon(tmp_path):
     assert not manager.theme_startup_animation()
     manager.disable("screen-theme")
     assert manager.theme_icon_path() is None
+    manager.shutdown()
+
+
+def test_custom_colour_settings_and_text_style(tmp_path):
+    manifest = {
+        "id": "style-addon",
+        "name": "Styling test",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "settings": [
+            {
+                "key": "text_color",
+                "type": "color",
+                "page": "style",
+                "default": "#abcdef",
+            }
+        ],
+    }
+    source = (
+        "from PyQt6.QtGui import QBrush, QColor\n"
+        "def on_text_style(brush, glow):\n"
+        "    return QBrush(QColor('#123456')), 0.0\n"
+    )
+    package = make_zip(tmp_path / "style.zip", manifest, {"addon.py": source})
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    brush, glow = manager.text_style(QBrush(QColor("white")), 1.0)
+    assert brush.color() == QColor("#123456")
+    assert glow == 0.0
+    manager.set_settings("style-addon", {"text_color": "#ff00ff"})
+    assert manager.get_settings("style-addon")["text_color"] == "#ff00ff"
+    with pytest.raises(AddonError, match="Invalid colour"):
+        manager.set_settings("style-addon", {"text_color": "pink"})
     manager.shutdown()
