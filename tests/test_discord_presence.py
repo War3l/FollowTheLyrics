@@ -283,3 +283,15 @@ def test_both_services_down_is_an_error():
 
     with pytest.raises(OSError):
         dp.find_cover("Monte le son", "Encore une fois", fetch)
+
+
+def test_single_shows_the_app_instead_of_the_title_twice():
+    single = dict(
+        song(title="Blood In Your Eyes (from GTAVI: The Album)"),
+        album="Blood In Your Eyes (from GTAVI: The Album)",
+    )
+    no_album = dict(song(), album="")
+
+    for track in (single, no_album):
+        activity = dp.build_activity(track, None, 1000.0)
+        assert activity["assets"]["large_text"] == dp.TAGLINE

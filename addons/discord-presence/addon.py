@@ -15,6 +15,7 @@ import uuid
 
 APP_ID = "1573301626469359647"
 NAME = "FollowTheLyrics"
+TAGLINE = "Listening with FollowTheLyrics"
 GITHUB_URL = "https://github.com/War3l/FollowTheLyrics"
 LOGO_URL = "https://war3l.github.io/FollowTheLyrics/img/logo.png"
 LISTENING = 2
@@ -144,9 +145,12 @@ def build_activity(track, cover=None, wall=None):
     if duration > 0:
         stamps["end"] = start + int(duration * 1000)
     activity["timestamps"] = stamps
+    album = clip(track.get("album"))
+    if not album or norm(bare_title(album)) == norm(bare_title(title)):
+        album = TAGLINE
     activity["assets"] = {
         "large_image": cover or LOGO_URL,
-        "large_text": clip(track.get("album")) or title,
+        "large_text": album,
         "small_image": LOGO_URL,
         "small_text": NAME,
     }
