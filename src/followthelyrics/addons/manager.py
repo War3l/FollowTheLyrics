@@ -466,6 +466,71 @@ class AddonManager:
         self.state[f"external:{addon_id}"] = {"downloaded": version}
         self._write_state()
 
+    def screen_choices(self, choices: dict, screens: list) -> dict:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_screen_choices", None)
+            if callable(callback):
+                try:
+                    callback(choices, screens)
+                except Exception as exc:
+                    self.errors[addon_id] = str(exc)
+                    logger.exception(
+                        "Add-on %s failed loading screen choices", addon_id
+                    )
+        return choices
+
+    def screen_layout(self, screens: list, selection: str):
+        from PyQt6.QtCore import QRect
+
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_screen_layout", None)
+            if not callable(callback):
+                continue
+            try:
+                result = callback(screens, selection)
+                if result is None:
+                    continue
+                bounds, areas = result
+                if (
+                    not isinstance(bounds, QRect)
+                    or bounds.isEmpty()
+                    or not isinstance(areas, list)
+                    or len(areas) != len(screens)
+                ):
+                    raise ValueError("Invalid screen layout")
+                return bounds, areas
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception(
+                    "Add-on %s failed setting screen layout", addon_id
+                )
+        return None
+
+    def theme_icon_path(self) -> Path | None:
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                icon = manifest.get("theme_icon")
+                if not isinstance(icon, str):
+                    continue
+                if not re.fullmatch(r"[a-zA-Z0-9_-]+\\.png", icon):
+                    continue
+                path = self.root / addon_id / icon
+                if path.is_file() and not path.is_symlink():
+                    return path
+            except (OSError, AddonError):
+                continue
+        return None
+
+    def theme_startup_animation(self) -> bool:
+        for addon_id in list(self.modules):
+            manifest = self._installed_manifest(addon_id)
+            if manifest.get("theme_icon"):
+                return bool(
+                    self.get_settings(addon_id).get("startup_animation", True)
+                )
+        return False
+
     def prepare_lyrics(self, lines) -> None:
         for addon_id, module in list(self.modules.items()):
             callback = getattr(module, "on_prepare_lyrics", None)
