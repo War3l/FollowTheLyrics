@@ -69,6 +69,7 @@ class App:
         self.game_bridge = game_bridge.GameBridge()
         self.cyber = None
         self.addons = AddonManager(settings.DATA_DIR, version.current())
+        self.overlay.addon_manager = self.addons
         self.addon_track = None
         cyber_files = self.addons.integration_dir("cyberpunk-2077")
         if cyber_mod.enabled() or cyber_files is not None:
