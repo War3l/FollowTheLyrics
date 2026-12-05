@@ -19,6 +19,7 @@ from PyQt6.QtGui import QPixmap
 from PyQt6.QtGui import QRadialGradient
 from PyQt6.QtWidgets import QButtonGroup
 from PyQt6.QtWidgets import QComboBox
+from PyQt6.QtWidgets import QColorDialog
 from PyQt6.QtWidgets import QFrame
 from PyQt6.QtWidgets import QGraphicsDropShadowEffect
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
@@ -496,6 +497,19 @@ class Panel(QWidget):
                         )
                     )
                     pages[page].add_row(item.get("label") or key, toggle)
+                elif item["type"] == "color":
+                    picker = QPushButton(str(values[key]).upper())
+                    picker.setCursor(Qt.CursorShape.PointingHandCursor)
+                    picker.setStyleSheet(
+                        "color: " + str(values[key]) + ";"
+                    )
+                    picker.clicked.connect(
+                        lambda _=False, control=picker, addon=info.id,
+                        setting=key: self.pick_addon_color(
+                            control, addon, setting
+                        )
+                    )
+                    pages[page].add_row(item.get("label") or key, picker)
                 else:
                     text_field = QLineEdit(str(values[key]))
                     text_field.setMaxLength(2048)
@@ -507,6 +521,16 @@ class Panel(QWidget):
                         )
                     )
                     pages[page].add_row(item.get("label") or key, text_field)
+
+    def pick_addon_color(self, control, addon_id, key):
+        current = QColor(self.app.addons.get_settings(addon_id).get(key))
+        selected = QColorDialog.getColor(current, self)
+        if not selected.isValid():
+            return
+        value = selected.name()
+        self.save_addon_setting(addon_id, key, value)
+        control.setText(value.upper())
+        control.setStyleSheet("color: " + value + ";")
 
     def save_addon_setting(self, addon_id, key, value):
         try:

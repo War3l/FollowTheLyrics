@@ -144,7 +144,7 @@ class AddonManager:
                 not isinstance(key, str)
                 or not SETTING_KEY.fullmatch(key)
                 or key in keys
-                or kind not in ("text", "boolean")
+                or kind not in ("text", "boolean", "color")
             ):
                 raise AddonError("Invalid add-on setting")
             if not isinstance(option.get("label", ""), str):
@@ -164,6 +164,8 @@ class AddonManager:
                 raise AddonError("Invalid add-on setting default")
             if isinstance(default, str) and len(default) > 2048:
                 raise AddonError("Add-on setting default is too long")
+            if kind == "color" and not re.fullmatch(r"#[0-9a-fA-F]{6}", default):
+                raise AddonError("Invalid add-on colour default")
             keys.add(key)
         author = data.get("author", "")
         if not isinstance(author, str) or (
@@ -215,6 +217,10 @@ class AddonManager:
                 raise AddonError(f"Invalid value for {key}")
             if isinstance(value, str) and len(value) > 2048:
                 raise AddonError(f"Setting too long: {key}")
+            if item["type"] == "color" and not re.fullmatch(
+                r"#[0-9a-fA-F]{6}", value
+            ):
+                raise AddonError(f"Invalid colour: {key}")
         values = self.get_settings(addon_id)
         values.update(changes)
         state = self.state.setdefault(addon_id, {})
