@@ -910,9 +910,7 @@ class Overlay(QWidget):
         hud_animating = (
             self.addon_manager is not None
             and self.alpha > 0.003
-            and self.addon_manager.hud_active(
-                self.hud_context(now, pos_now)
-            )
+            and self.addon_manager.hud_active(self.hud_context(now, pos_now))
         )
         if hud_animating:
             region = region.united(QRegion(self.rect()))
@@ -953,9 +951,7 @@ class Overlay(QWidget):
         idx = self.current_index(pos) if self.lines else -1
         line = self.lines[idx] if 0 <= idx < len(self.lines) else None
         following = (
-            self.lines[idx + 1].time
-            if idx + 1 < len(self.lines)
-            else None
+            self.lines[idx + 1].time if idx + 1 < len(self.lines) else None
         )
         return {
             "ready": self.state == "ok",

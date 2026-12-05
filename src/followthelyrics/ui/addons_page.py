@@ -24,8 +24,8 @@ from PyQt6.QtWidgets import QAbstractButton
 from PyQt6.QtWidgets import QCheckBox
 from PyQt6.QtWidgets import QDialog
 from PyQt6.QtWidgets import QDialogButtonBox
-from PyQt6.QtWidgets import QFormLayout
 from PyQt6.QtWidgets import QFileDialog
+from PyQt6.QtWidgets import QFormLayout
 from PyQt6.QtWidgets import QFrame
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
 from PyQt6.QtWidgets import QGridLayout
@@ -952,17 +952,19 @@ class AddonsPage:
         dialog.setWindowTitle("Add-on settings")
         layout = QVBoxLayout(dialog)
         fields = QFormLayout()
-        widgets_by_key = {}
+        widgets_by_key: dict[str, QCheckBox | QLineEdit] = {}
         for item in definitions:
             key = item["key"]
             if item["type"] == "boolean":
-                field = QCheckBox()
-                field.setChecked(values[key])
+                checkbox = QCheckBox()
+                checkbox.setChecked(values[key])
+                fields.addRow(item.get("label") or key, checkbox)
+                widgets_by_key[key] = checkbox
             else:
-                field = QLineEdit(values[key])
-                field.setMaxLength(2048)
-            fields.addRow(item.get("label") or key, field)
-            widgets_by_key[key] = field
+                text_field = QLineEdit(values[key])
+                text_field.setMaxLength(2048)
+                fields.addRow(item.get("label") or key, text_field)
+                widgets_by_key[key] = text_field
         layout.addLayout(fields)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
