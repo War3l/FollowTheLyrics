@@ -4,6 +4,9 @@ import zipfile
 
 import pytest
 
+from PyQt6.QtCore import QRect
+from PyQt6.QtCore import QRectF
+
 from followthelyrics.addons import catalogue as cat
 from followthelyrics.addons.manager import AddonError
 from followthelyrics.addons.manager import AddonManager
@@ -365,8 +368,6 @@ def test_setting_pages_allow_existing_tabs(tmp_path):
 
 
 def test_monitor_callbacks_and_theme_icon(tmp_path):
-    from PyQt6.QtCore import QRect, QRectF
-
     manifest = {
         "id": "screen-theme",
         "name": "Screen and theme",

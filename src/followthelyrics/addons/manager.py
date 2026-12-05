@@ -12,6 +12,8 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from types import ModuleType
 
+from PyQt6.QtCore import QRect
+
 from followthelyrics.addons.catalogue import INTEGRATIONS
 from followthelyrics.addons.catalogue import LOGIN_RE
 
@@ -480,8 +482,6 @@ class AddonManager:
         return choices
 
     def screen_layout(self, screens: list, selection: str):
-        from PyQt6.QtCore import QRect
-
         for addon_id, module in list(self.modules.items()):
             callback = getattr(module, "on_screen_layout", None)
             if not callable(callback):

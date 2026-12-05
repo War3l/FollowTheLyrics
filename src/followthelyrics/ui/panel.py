@@ -10,6 +10,7 @@ from PyQt6.QtGui import QBrush
 from PyQt6.QtGui import QColor
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtGui import QFontMetricsF
 from PyQt6.QtGui import QPainter
@@ -794,8 +795,6 @@ class Panel(QWidget):
         return [modes, place, extra]
 
     def refresh_screen_choices(self):
-        from PyQt6.QtGui import QGuiApplication
-
         if not hasattr(self, "screen_choice"):
             return
         screens = QGuiApplication.screens()
