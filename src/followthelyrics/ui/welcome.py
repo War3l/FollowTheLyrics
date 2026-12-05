@@ -1,5 +1,6 @@
 import logging
 
+from PyQt6.QtCore import QPropertyAnimation
 from PyQt6.QtCore import QRectF
 from PyQt6.QtCore import Qt
 from PyQt6.QtCore import pyqtSignal
@@ -10,6 +11,7 @@ from PyQt6.QtGui import QLinearGradient
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPainterPath
 from PyQt6.QtGui import QPen
+from PyQt6.QtWidgets import QGraphicsOpacityEffect
 from PyQt6.QtWidgets import QHBoxLayout
 from PyQt6.QtWidgets import QLabel
 from PyQt6.QtWidgets import QPushButton
@@ -103,6 +105,16 @@ class Welcome(QWidget):
         logo.setPixmap(widgets.icon_pixmap(144))
         logo.setScaledContents(True)
         logo.setFixedSize(72, 72)
+        if widgets.theme_animation_enabled():
+            glow = QGraphicsOpacityEffect(logo)
+            logo.setGraphicsEffect(glow)
+            self.logo_anim = QPropertyAnimation(glow, b"opacity", self)
+            self.logo_anim.setDuration(1600)
+            self.logo_anim.setKeyValueAt(0.0, 0.65)
+            self.logo_anim.setKeyValueAt(0.5, 1.0)
+            self.logo_anim.setKeyValueAt(1.0, 0.65)
+            self.logo_anim.setLoopCount(-1)
+            self.logo_anim.start()
         lay.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
         lay.addSpacing(18)
         title = QLabel(i18n.tr("Bienvenue dans FollowTheLyrics"))

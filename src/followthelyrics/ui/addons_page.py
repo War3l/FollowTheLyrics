@@ -1032,6 +1032,8 @@ class AddonsPage:
         self.show_listing(self.listing)
 
     def after_change(self, addon_id):
+        self.app.refresh_theme()
+        self.app.overlay.apply_geometry()
         if getattr(self.app, "panel", None) is not None:
             self.app.panel.refresh_addon_settings()
         info = self.app.addons.get(addon_id)

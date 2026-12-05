@@ -140,6 +140,17 @@ class Overlay(QWidget):
         screens = QGuiApplication.screens()
         selection = self.cfg.get("screen_selection", "auto")
         self.screen_areas = []
+        if (
+            isinstance(selection, str)
+            and selection.startswith("screen:")
+            and selection[7:].isdigit()
+        ):
+            index = int(selection[7:])
+            if index < len(screens):
+                self.setGeometry(screens[index].geometry())
+                self.update_zones()
+                self.reset_layout()
+                return
         if self.addon_manager is not None and selection != "auto":
             layout = self.addon_manager.screen_layout(screens, selection)
             if layout is not None:
