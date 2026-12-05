@@ -2439,12 +2439,12 @@ TEXTS: dict[str, tuple[str, str, str, str, str]] = {
         "Перезапустить приложение",
         "アプリを再起動",
     ),
-    "Il faut redémarrer l'appli pour afficher ou retirer l'onglet de l'add-on. Redémarrer maintenant ?": (
-        "The app needs to restart to show or remove the add-on's tab. Restart now?",
-        "Hay que reiniciar la app para mostrar o quitar la pestaña del complemento. ¿Reiniciar ahora?",
-        "需要重启应用才能显示或移除该插件的标签页。现在重启吗？",
-        "Приложению нужно перезапуститься, чтобы показать или убрать вкладку дополнения. Перезапустить сейчас?",
-        "アドオンのタブを表示または削除するには、アプリの再起動が必要です。今すぐ再起動しますか？",
+    "Redémarre l'appli pour finir d'installer ou de retirer tes add-ons. Tu peux en ajouter d'autres avant.": (
+        "Restart the app to finish installing or removing your add-ons. You can add more first.",
+        "Reinicia la app para terminar de instalar o quitar tus complementos. Puedes añadir más antes.",
+        "重启应用以完成插件的安装或移除。你可以先再添加几个。",
+        "Перезапустите приложение, чтобы завершить установку или удаление дополнений. Сначала можно добавить ещё.",
+        "アドオンのインストールや削除を完了するにはアプリを再起動してください。先にほかのアドオンを追加してもかまいません。",
     ),
     "Pas encore chargé.": (
         "Not loaded yet.",

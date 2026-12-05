@@ -362,6 +362,10 @@ class Panel(QWidget):
         ub.setContentsMargins(0, 0, 14, 0)
         ub.addWidget(self.build_update_bar())
         main.addLayout(ub)
+        rb = QHBoxLayout()
+        rb.setContentsMargins(0, 0, 14, 0)
+        rb.addWidget(self.build_restart_bar())
+        main.addLayout(rb)
         self.stack = QStackedWidget()
         self.pages = {}
         self.cyber = None
@@ -536,6 +540,31 @@ class Panel(QWidget):
         bar.hide()
         self.update_bar = bar
         return bar
+
+    def build_restart_bar(self):
+        bar = QFrame()
+        bar.setProperty("role", "update")
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(18, 12, 12, 12)
+        lay.setSpacing(14)
+        text = QLabel(
+            i18n.tr(
+                "Redémarre l'appli pour finir d'installer ou de retirer "
+                "tes add-ons. Tu peux en ajouter d'autres avant."
+            )
+        )
+        text.setProperty("role", "rowtitle")
+        text.setWordWrap(True)
+        lay.addWidget(text, 1)
+        go = button(i18n.tr("Redémarrer l'appli"), "main")
+        go.clicked.connect(self.app.restart)
+        lay.addWidget(go)
+        bar.hide()
+        self.restart_bar = bar
+        return bar
+
+    def show_restart(self):
+        self.restart_bar.show()
 
     def show_update(self, info):
         self.update_lbl.setText(

@@ -983,15 +983,6 @@ class AddonsPage:
             panel.refresh_addon_home()
 
     def ask_restart(self):
-        answer = QMessageBox.question(
-            self.installed.window(),
-            i18n.tr("Redémarrer l'appli"),
-            i18n.tr(
-                "Il faut redémarrer l'appli pour afficher ou retirer "
-                "l'onglet de l'add-on. Redémarrer maintenant ?"
-            ),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
-            self.app.restart()
+        panel = getattr(self.app, "panel", None)
+        if panel is not None:
+            panel.show_restart()
