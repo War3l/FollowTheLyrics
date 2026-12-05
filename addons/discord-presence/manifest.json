@@ -11,9 +11,9 @@
     "homepage": "https://war3l.github.io/FollowTheLyrics-Addons/#discord-presence",
     "credits": "Original add-on by ValleryJS (FTL Cat's Edition): https://github.com/ValleryJS/FollowTheLyrics-CE. Merged with the Discord status of FollowTheLyrics by War3l.",
     "instructions": "Discord must be open on this PC. The cover comes from your music player, or from Deezer or iTunes when the player has none.",
-    "image": "https://war3l.github.io/FollowTheLyrics-Addons/img/discord-presence.png",
+    "image": "https://war3l.github.io/FollowTheLyrics-Addons/img/discord-presence.png?v=2",
     "images": [
-      "https://war3l.github.io/FollowTheLyrics-Addons/img/discord-presence.png"
+      "https://war3l.github.io/FollowTheLyrics-Addons/img/discord-presence.png?v=2"
     ],
     "tags": [
       "discord",

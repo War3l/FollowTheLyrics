@@ -34,6 +34,10 @@
       "audio",
       "bass",
       "mixer"
+    ],
+    "image": "https://war3l.github.io/FollowTheLyrics-Addons/img/equalizer.png",
+    "images": [
+      "https://war3l.github.io/FollowTheLyrics-Addons/img/equalizer.png"
     ]
   }
 }

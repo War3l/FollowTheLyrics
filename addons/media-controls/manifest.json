@@ -15,6 +15,10 @@
       "player",
       "volume",
       "music"
+    ],
+    "image": "https://war3l.github.io/FollowTheLyrics-Addons/img/media-controls.png",
+    "images": [
+      "https://war3l.github.io/FollowTheLyrics-Addons/img/media-controls.png"
     ]
   }
 }
