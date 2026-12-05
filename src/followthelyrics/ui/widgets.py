@@ -518,10 +518,13 @@ class TopNav(QWidget):
     changed = pyqtSignal(str)
     H, PAD = 46, 4
 
-    def __init__(self, items, parent=None):
+    def __init__(self, items, parent=None, compact=False, colors=None):
         super().__init__(parent)
         self.items = list(items)
-        self.font_ = ui_font(13, QFont.Weight.Medium)
+        self.colors = dict(colors or {})
+        if compact:
+            self.H = 36
+        self.font_ = ui_font(12 if compact else 13, QFont.Weight.Medium)
         fm = QFontMetricsF(self.font_)
         self.widths = [
             fm.horizontalAdvance(text) + 34 for _k, text, _ic in self.items
@@ -594,8 +597,15 @@ class TopNav(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        acc = UI["accent"]
         last = len(self.items) - 1
+        fills = [
+            QColor(self.colors.get(k, (UI["accent"],))[0])
+            for k, _t, _ic in self.items
+        ]
+        inks = [
+            QColor(self.colors.get(k, ("", UI["ink"]))[1])
+            for k, _t, _ic in self.items
+        ]
         p.setPen(QPen(QColor(CARD_BORDER), 1))
         p.setBrush(QColor(FIELD))
         p.drawRoundedRect(
@@ -618,6 +628,7 @@ class TopNav(QWidget):
             a.width() + (b.width() - a.width()) * f,
             a.height(),
         )
+        acc = mix(fills[lo], fills[hi], f)
         for grow, strength in ((7, 16), (4, 26), (2, 40)):
             halo = pill.adjusted(-grow, -grow, grow, grow)
             p.setBrush(alpha(acc, strength))
@@ -629,7 +640,7 @@ class TopNav(QWidget):
             near = max(0.0, 1.0 - abs(self._x - i))
             base = "#ffffff" if i == self._hover_i else "#d2d2d6"
             r = self.seg_rect(i)
-            p.setPen(mix(base, UI["ink"], near))
+            p.setPen(mix(base, inks[i], near))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
             if key in self.badges:
                 p.setPen(Qt.PenStyle.NoPen)

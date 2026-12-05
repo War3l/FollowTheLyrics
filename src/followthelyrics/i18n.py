@@ -1866,6 +1866,16 @@ TEXTS: dict[str, tuple[str, str, str]] = {
         "Cyberpunk 2077",
         "赛博朋克 2077",
     ),
+    "Utilisateur vérifié": (
+        "Verified user",
+        "Usuario verificado",
+        "已验证用户",
+    ),
+    "Cyber 2077": (
+        "Cyber 2077",
+        "Cyber 2077",
+        "Cyber 2077",
+    ),
     "Il manque Codeware": (
         "Codeware is missing",
         "Falta Codeware",

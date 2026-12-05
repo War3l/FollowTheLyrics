@@ -1,19 +1,25 @@
 import logging
+import math
 import os
 import tempfile
 from pathlib import Path
 
+from PyQt6.QtCore import QPointF
 from PyQt6.QtCore import Qt
 from PyQt6.QtCore import QThread
 from PyQt6.QtCore import QUrl
 from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtGui import QColor
 from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QPolygonF
 from PyQt6.QtWidgets import QDialog
 from PyQt6.QtWidgets import QFileDialog
 from PyQt6.QtWidgets import QHBoxLayout
 from PyQt6.QtWidgets import QLabel
 from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QScrollArea
 from PyQt6.QtWidgets import QVBoxLayout
 from PyQt6.QtWidgets import QWidget
 
@@ -51,14 +57,41 @@ def label(text, role="hint", wrap=True):
     return w
 
 
+def star(color, size=14):
+    pm = QPixmap(size * 2, size * 2)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(color))
+    c, outer, inner = size, size * 0.95, size * 0.4
+    pts = []
+    for i in range(10):
+        r = outer if i % 2 == 0 else inner
+        a = -math.pi / 2 + i * math.pi / 5
+        pts.append(QPointF(c + r * math.cos(a), c + r * math.sin(a)))
+    p.drawPolygon(QPolygonF(pts))
+    p.end()
+    pm.setDevicePixelRatio(2.0)
+    return pm
+
+
 def badge(verified):
+    box = QWidget()
+    lay = QHBoxLayout(box)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(6)
+    color = GOOD if verified else WARN
     if verified:
-        text, color = "✔ " + i18n.tr("Vérifié"), GOOD
-    else:
-        text, color = i18n.tr("Non vérifié"), WARN
-    w = QLabel(text)
-    w.setStyleSheet(f"color: {color}; font-weight: 600;")
-    return w
+        icon = QLabel()
+        icon.setPixmap(star(GOOD))
+        lay.addWidget(icon)
+    text = QLabel(
+        i18n.tr("Utilisateur vérifié") if verified else i18n.tr("Non vérifié")
+    )
+    text.setStyleSheet(f"color: {color}; font-weight: 700;")
+    lay.addWidget(text)
+    return box
 
 
 def author_link(login):
@@ -198,6 +231,8 @@ class AddonsPage:
 
     def entry_card(self, addon):
         c = self.Card()
+        c.setCursor(Qt.CursorShape.PointingHandCursor)
+        c.mousePressEvent = lambda _e, a=addon: self.details(a)
         verified = self.listing.is_verified(addon.author)
         head = QHBoxLayout()
         head.setSpacing(12)
@@ -232,14 +267,31 @@ class AddonsPage:
     def details(self, addon):
         d = QDialog(self.installed.window())
         d.setWindowTitle(addon.name)
-        d.setMinimumWidth(560)
-        lay = QVBoxLayout(d)
-        lay.setSpacing(10)
-        image = QLabel()
-        image.hide()
-        lay.addWidget(image)
+        d.setObjectName("AddonDialog")
+        d.setStyleSheet("QDialog#AddonDialog { background: #121214; }")
+        d.resize(760, 720)
+        outer = QVBoxLayout(d)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        inner = QWidget()
+        inner.setObjectName("Content")
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(24, 22, 24, 22)
+        lay.setSpacing(12)
+        scroll.setWidget(inner)
+        outer.addWidget(scroll)
+        pics = []
+        for _url in addon.gallery():
+            pic = QLabel()
+            pic.hide()
+            pics.append(pic)
         head = QHBoxLayout()
-        head.addWidget(label(f"{addon.name}  ·  v{addon.version}", "cardtitle"))
+        title = f"{addon.name}  ·  v{addon.version}"
+        head.addWidget(label(title, "cardtitle", False))
         head.addWidget(badge(self.listing.is_verified(addon.author)))
         head.addStretch(1)
         lay.addLayout(head)
@@ -274,12 +326,17 @@ class AddonsPage:
             page.clicked.connect(lambda: self.open_url(addon.homepage))
             row.append(page)
         lay.addWidget(self.hbox(*row))
-        if addon.image:
+        for n, (url, pic) in enumerate(zip(addon.gallery(), pics, strict=True)):
+            if n == 0:
+                lay.insertWidget(0, pic)
+            else:
+                lay.addWidget(pic)
             self.run(
-                lambda: self.fetch_image(addon.image),
-                lambda data: self.set_image(image, data),
+                lambda u=url: self.fetch_image(u),
+                lambda data, t=pic: self.set_image(t, data),
                 lambda _msg: None,
             )
+        lay.addStretch(1)
         self.dialog = d
         d.show()
 
@@ -298,7 +355,7 @@ class AddonsPage:
         if data and pm.loadFromData(data):
             target.setPixmap(
                 pm.scaledToWidth(
-                    540, Qt.TransformationMode.SmoothTransformation
+                    700, Qt.TransformationMode.SmoothTransformation
                 )
             )
             target.show()

@@ -116,11 +116,18 @@ PAGES.insert(
         "Ajoute des jeux et des fonctions à l'appli.",
     ),
 )
+CATALOGUE_PAGE = (
+    "addons",
+    "Catalogue",
+    "addons",
+    "Add-ons",
+    "Ajoute des jeux et des fonctions à l'appli.",
+)
 CYBER_PAGE = (
     "cyber",
-    "Cyberpunk 2077",
+    "Cyber 2077",
     "cyber",
-    settings.CYBER_NAME if settings.CYBER else "Cyberpunk 2077",
+    settings.CYBER_NAME if settings.CYBER else "Cyber 2077",
     "Le mod Cyberpunk, réglé d'ici pendant que tu joues.",
 )
 
@@ -301,13 +308,33 @@ class Panel(QWidget):
         self._building = True
         self._key_note = ""
 
-        self.page_list = list(PAGES)
+        self.sub_list = [CATALOGUE_PAGE]
         if app.cyber is not None:
-            self.page_list.insert(5, CYBER_PAGE)
+            self.sub_list.append(CYBER_PAGE)
+        self.page_list = list(PAGES) + self.sub_list[1:]
+        self.current = "home"
+        self.last_sub = "addons"
         main = QVBoxLayout(self)
         main.setContentsMargins(36, 20, 22, 0)
         main.setSpacing(18)
         main.addWidget(self.build_topbar())
+        self.subnav = widgets.TopNav(
+            [
+                (k, i18n.tr(label), icon)
+                for k, label, icon, _t, _h in self.sub_list
+            ],
+            compact=True,
+            colors={"cyber": ("#f3e600", "#0b0b0d")},
+        )
+        self.subnav.changed.connect(self.go)
+        self.sub_row = QWidget()
+        sub_lay = QHBoxLayout(self.sub_row)
+        sub_lay.setContentsMargins(0, 0, 14, 0)
+        sub_lay.addStretch(1)
+        sub_lay.addWidget(self.subnav)
+        sub_lay.addStretch(1)
+        self.sub_row.hide()
+        main.addWidget(self.sub_row)
         main.addSpacing(6)
         self.page_title = QLabel()
         self.page_title.setProperty("role", "pagetitle")
@@ -385,12 +412,9 @@ class Panel(QWidget):
         self.version = version.current()
         lay.addStretch(1)
         self.nav = widgets.TopNav(
-            [
-                (k, i18n.tr(label), icon)
-                for k, label, icon, _t, _h in self.page_list
-            ]
+            [(k, i18n.tr(label), icon) for k, label, icon, _t, _h in PAGES]
         )
-        self.nav.changed.connect(self.go)
+        self.nav.changed.connect(self.go_main)
         lay.addWidget(self.nav)
         lay.addStretch(1)
         self.mini = widgets.MiniPlayer()
@@ -431,11 +455,20 @@ class Panel(QWidget):
         scroll.setWidget(content)
         return scroll
 
+    def go_main(self, key):
+        self.go(self.last_sub if key == "addons" else key)
+
     def go(self, key, animate=True):
         info = next(p for p in self.page_list if p[0] == key)
         if key == "addons":
             self.addons.shown()
-        self.nav.select(key, emit=False)
+        grouped = key in [p[0] for p in self.sub_list]
+        self.current = key
+        if grouped:
+            self.last_sub = key
+            self.subnav.select(key, emit=False)
+        self.sub_row.setVisible(grouped and len(self.sub_list) > 1)
+        self.nav.select("addons" if grouped else key, emit=False)
         self.page_title.setText(i18n.tr(info[3]))
         self.page_hint.setText(i18n.tr(info[4]))
         page = self.pages[key]
@@ -1372,7 +1405,7 @@ class Panel(QWidget):
     def refresh(self):
         if not self.isVisible():
             return
-        if self.cyber is not None and self.nav.key() == "cyber":
+        if self.cyber is not None and self.current == "cyber":
             self.cyber.refresh(self.app.overlay)
         o = self.app.overlay
         self.refresh_sources()

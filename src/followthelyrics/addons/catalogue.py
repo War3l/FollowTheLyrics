@@ -61,6 +61,10 @@ class CatalogueAddon:
     instructions: str = ""
     credits: str = ""
     min_app: str = ""
+    images: tuple[str, ...] = ()
+
+    def gallery(self) -> tuple[str, ...]:
+        return self.images or ((self.image,) if self.image else ())
 
 
 @dataclass(frozen=True)
@@ -115,6 +119,11 @@ def parse(payload: object, local: bool = False) -> list[CatalogueAddon]:
             raise CatalogueError("Unknown game integration")
         if not re.fullmatch(r"[0-9a-fA-F]{64}", item["sha256"]):
             raise CatalogueError("Invalid add-on SHA256")
+        pics = item.get("images", [])
+        if not isinstance(pics, list) or not all(
+            isinstance(u, str) for u in pics
+        ):
+            raise CatalogueError("Invalid add-on images")
         author = _text(item, "author", 39)
         if author and not re.fullmatch(LOGIN_RE, author):
             raise CatalogueError("Invalid add-on author")
@@ -134,6 +143,7 @@ def parse(payload: object, local: bool = False) -> list[CatalogueAddon]:
                 instructions=_text(item, "instructions"),
                 credits=_text(item, "credits", 500),
                 min_app=_text(item, "min_app", 32),
+                images=tuple(_link(u.strip(), local) for u in pics[:6]),
             )
         )
     return items

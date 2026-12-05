@@ -11,6 +11,10 @@
   "listing": {
     "homepage": "https://war3l.github.io/FollowTheLyrics-Addons/#cyberpunk-2077",
     "image": "https://war3l.github.io/FollowTheLyrics-Addons/img/cyberpunk-2077.png",
-    "instructions": "Needs Cyber Engine Tweaks, RED4ext and Codeware. After installing, restart the app, open the Cyberpunk 2077 tab and launch the game: the app installs the mod by itself."
+    "instructions": "Needs Cyber Engine Tweaks, RED4ext and Codeware. After installing, restart the app, open the Cyberpunk 2077 tab and launch the game: the app installs the mod by itself.",
+    "images": [
+      "https://war3l.github.io/FollowTheLyrics-Addons/img/cyberpunk-2077.png",
+      "https://war3l.github.io/FollowTheLyrics-Addons/img/cyberpunk-2077-features.png"
+    ]
   }
 }
