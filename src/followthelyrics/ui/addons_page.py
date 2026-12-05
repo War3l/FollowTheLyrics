@@ -958,13 +958,13 @@ class AddonsPage:
             if item["type"] == "boolean":
                 checkbox = QCheckBox()
                 checkbox.setChecked(values[key])
-                field = checkbox
+                fields.addRow(item.get("label") or key, checkbox)
+                widgets_by_key[key] = checkbox
             else:
                 text_field = QLineEdit(values[key])
                 text_field.setMaxLength(2048)
-                field = text_field
-            fields.addRow(item.get("label") or key, field)
-            widgets_by_key[key] = field
+                fields.addRow(item.get("label") or key, text_field)
+                widgets_by_key[key] = text_field
         layout.addLayout(fields)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
