@@ -282,3 +282,53 @@ def test_manifest_rejects_bad_settings(tmp_path):
     file = make_zip(tmp_path / "bad-settings.zip", manifest, {"addon.py": ""})
     with pytest.raises(AddonError, match="Invalid add-on setting"):
         AddonManager(tmp_path / "data").install(file)
+
+
+def test_render_and_lyrics_hooks_with_existing_addons(tmp_path):
+    source = (
+        "def on_prepare_lyrics(lines):\n"
+        "    lines[0]['tag'] = 'edited'\n"
+        "def on_text_effects(painter, path):\n"
+        "    painter.effects.append(path)\n"
+        "def on_render_hud(painter, context):\n"
+        "    painter.contexts.append(context)\n"
+        "def on_hud_active(context):\n"
+        "    return context.get('playing', False)\n"
+    )
+    manifest = {
+        "id": "drawing-addon",
+        "name": "Drawing",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+    }
+    package = make_zip(tmp_path / "drawing.zip", manifest, {"addon.py": source})
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    lines = [{"text": "chorus"}]
+    manager.prepare_lyrics(lines)
+    assert lines[0]["tag"] == "edited"
+    assert manager.hud_active({"playing": True})
+    assert not manager.hud_active({"playing": False})
+
+    class Painter:
+        def __init__(self):
+            self.depth = 0
+            self.effects = []
+            self.contexts = []
+
+        def save(self):
+            self.depth += 1
+
+        def restore(self):
+            self.depth -= 1
+
+    painter = Painter()
+    manager.render_text_effects(painter, "text-path")
+    manager.render_hud(painter, {"position": 3.5})
+    assert painter.effects == ["text-path"]
+    assert painter.contexts == [{"position": 3.5}]
+    assert painter.depth == 0
+    manager.disable("drawing-addon")
+    manager.render_text_effects(painter, "ignored")
+    assert painter.effects == ["text-path"]
