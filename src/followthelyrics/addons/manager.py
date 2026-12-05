@@ -20,6 +20,8 @@ ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{1,63}\Z")
 MAX_ARCHIVE_BYTES = 80 * 1024 * 1024
 MAX_EXPANDED_BYTES = 160 * 1024 * 1024
 EVENTS = ("on_track", "on_lyrics")
+SETTING_KEY = re.compile(r"[a-z][a-z0-9_]{0,63}\\Z")
+MAX_SETTINGS = 30
 
 
 class AddonError(ValueError):
@@ -43,10 +45,21 @@ class AddonInfo:
 class AddonAPI:
     api_version = 1
 
-    def __init__(self, addon_id: str, data_dir: Path, app_version: str):
+    def __init__(
+        self, addon_id: str, data_dir: Path, app_version: str, manager=None
+    ):
         self.addon_id = addon_id
         self.data_dir = data_dir
         self.app_version = app_version
+        self._manager = manager
+
+    def get_settings(self) -> dict:
+        if self._manager is None:
+            return {}
+        return self._manager.get_settings(self.addon_id)
+
+    def get_setting(self, key: str, default=None):
+        return self.get_settings().get(key, default)
 
     def log(self, message: str) -> None:
         logger.info("Add-on %s: %s", self.addon_id, message)
@@ -115,6 +128,33 @@ class AddonManager:
                 r"[a-zA-Z0-9_-]+\.py", entry
             ):
                 raise AddonError("Invalid add-on entry file")
+        options = data.get("settings", [])
+        if not isinstance(options, list) or len(options) > MAX_SETTINGS:
+            raise AddonError("Invalid add-on settings")
+        keys = set()
+        for option in options:
+            if not isinstance(option, dict):
+                raise AddonError("Invalid add-on setting")
+            key = option.get("key")
+            kind = option.get("type")
+            if (
+                not isinstance(key, str)
+                or not SETTING_KEY.fullmatch(key)
+                or key in keys
+                or kind not in ("text", "boolean")
+            ):
+                raise AddonError("Invalid add-on setting")
+            if not isinstance(option.get("label", ""), str):
+                raise AddonError("Invalid add-on setting label")
+            default = option.get(
+                "default", False if kind == "boolean" else ""
+            )
+            expected = bool if kind == "boolean" else str
+            if not isinstance(default, expected):
+                raise AddonError("Invalid add-on setting default")
+            if isinstance(default, str) and len(default) > 2048:
+                raise AddonError("Add-on setting default is too long")
+            keys.add(key)
         author = data.get("author", "")
         if not isinstance(author, str) or (
             author and not re.fullmatch(LOGIN_RE, author)
@@ -130,6 +170,61 @@ class AddonManager:
             return self._manifest(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError) as exc:
             raise AddonError(f"Cannot read add-on {addon_id}: {exc}") from exc
+
+    def setting_definitions(self, addon_id: str) -> list[dict]:
+        return self._installed_manifest(addon_id).get("settings", [])
+
+    def get_settings(self, addon_id: str) -> dict:
+        definitions = self.setting_definitions(addon_id)
+        saved = self.state.get(addon_id, {}).get("settings", {})
+        if not isinstance(saved, dict):
+            saved = {}
+        values = {}
+        for item in definitions:
+            kind = item["type"]
+            default = item.get(
+                "default", False if kind == "boolean" else ""
+            )
+            value = saved.get(item["key"], default)
+            expected = bool if kind == "boolean" else str
+            values[item["key"]] = (
+                value if isinstance(value, expected) else default
+            )
+        return values
+
+    def set_settings(self, addon_id: str, changes: dict) -> None:
+        if not isinstance(changes, dict):
+            raise AddonError("Invalid add-on settings")
+        definitions = {
+            item["key"]: item for item in self.setting_definitions(addon_id)
+        }
+        for key, value in changes.items():
+            item = definitions.get(key)
+            if item is None:
+                raise AddonError(f"Unknown add-on setting: {key}")
+            expected = bool if item["type"] == "boolean" else str
+            if not isinstance(value, expected):
+                raise AddonError(f"Invalid value for {key}")
+            if isinstance(value, str) and len(value) > 2048:
+                raise AddonError(f"Setting too long: {key}")
+        values = self.get_settings(addon_id)
+        values.update(changes)
+        state = self.state.setdefault(addon_id, {})
+        state["settings"] = values
+        self._write_state()
+        module = self.modules.get(addon_id)
+        callback = (
+            getattr(module, "on_settings_changed", None)
+            if module else None
+        )
+        if callable(callback):
+            try:
+                callback(dict(values))
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception(
+                    "Add-on %s failed updating settings", addon_id
+                )
 
     def _kind(self, addon_id: str) -> str:
         return self._installed_manifest(addon_id).get("type", "ftl")
@@ -319,7 +414,7 @@ class AddonManager:
             if callable(callback):
                 folder = self.store / addon_id
                 folder.mkdir(parents=True, exist_ok=True)
-                callback(AddonAPI(addon_id, folder, self.app_version))
+                callback(AddonAPI(addon_id, folder, self.app_version, self))
         except Exception:
             sys.modules.pop(spec.name, None)
             raise
