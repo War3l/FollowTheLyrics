@@ -486,24 +486,25 @@ class Panel(QWidget):
                     self._addon_cards.append(card)
                 key = item["key"]
                 if item["type"] == "boolean":
-                    control = widgets.Toggle()
-                    control.setChecked(bool(values[key]))
-                    control.toggled.connect(
+                    toggle = widgets.Toggle()
+                    toggle.setChecked(bool(values[key]))
+                    toggle.toggled.connect(
                         lambda value, addon=info.id, setting=key: (
                             self.save_addon_setting(addon, setting, value)
                         )
                     )
+                    pages[page].add_row(item.get("label") or key, toggle)
                 else:
-                    control = QLineEdit(str(values[key]))
-                    control.setMaxLength(2048)
-                    control.editingFinished.connect(
-                        lambda field=control, addon=info.id, setting=key: (
+                    text_field = QLineEdit(str(values[key]))
+                    text_field.setMaxLength(2048)
+                    text_field.editingFinished.connect(
+                        lambda field=text_field, addon=info.id, setting=key: (
                             self.save_addon_setting(
                                 addon, setting, field.text()
                             )
                         )
                     )
-                pages[page].add_row(item.get("label") or key, control)
+                    pages[page].add_row(item.get("label") or key, text_field)
 
     def save_addon_setting(self, addon_id, key, value):
         try:
