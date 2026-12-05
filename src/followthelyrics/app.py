@@ -873,9 +873,6 @@ def main():
 
     desktop = platform_desktop.current()
     desktop.session.set_app_id("FollowTheLyrics.App")
-    QApplication.setHighDpiScaleFactorRoundingPolicy(
-        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
-    )
     app = QApplication(sys.argv)
     app.setApplicationName("FollowTheLyrics")
     app.setQuitOnLastWindowClosed(False)
