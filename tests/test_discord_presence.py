@@ -297,3 +297,12 @@ def test_single_shows_the_app_instead_of_the_title_twice():
     for track in (single, no_album):
         activity = dp.build_activity(track, None, 1000.0)
         assert activity["assets"]["large_text"] == dp.TAGLINE
+
+
+def test_youtube_titles_with_the_artist_are_also_tried():
+    tries = dp.candidates(
+        "Larry - Woin Woin (Clip officiel) ft. RK", "LarryOfficiel"
+    )
+
+    assert ("Woin Woin", "Larry") in tries
+    assert dp.candidates("Fat Lip", "Sum 41") == [("Fat Lip", "Sum 41")]

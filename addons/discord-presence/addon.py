@@ -26,6 +26,8 @@ TEXT_MAX = 128
 MAX_FRAME = 1_048_576
 ITUNES_URL = "https://itunes.apple.com/search?"
 DEEZER_URL = "https://api.deezer.com/search?"
+BRACKETS = re.compile(r"\s*[\(\[][^\)\]]*[\)\]]")
+FEAT = re.compile(r"\s+(?:ft\.?|feat\.?|featuring)\s.*$", re.I)
 ARTIST_SPLIT = re.compile(
     r"\s*(?:,|&|/|;|、|\s(?:et|and|x|y|feat\.?|ft\.?|with)\s)\s*", re.I
 )
@@ -66,9 +68,25 @@ def fetch_json(url):
         return json.loads(r.read().decode("utf-8"))
 
 
+def strip_extras(title):
+    title = BRACKETS.sub("", str(title or ""))
+    return FEAT.sub("", title).strip()
+
+
 def bare_title(title):
-    title = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", "", str(title or ""))
+    title = strip_extras(title)
     return title.split(" - ")[0].strip() or str(title or "").strip()
+
+
+def candidates(title, artist):
+    out = [(bare_title(title), first_artist(artist))]
+    plain = strip_extras(title)
+    if " - " in plain:
+        left, right = plain.split(" - ", 1)
+        pair = (bare_title(right), first_artist(left))
+        if all(pair) and pair not in out:
+            out.append(pair)
+    return [(song, singer) for song, singer in out if song]
 
 
 def first_artist(artist):
@@ -106,20 +124,21 @@ def itunes_covers(title, artist, fetch):
 
 
 def find_cover(title, artist, fetch=fetch_json):
-    song, singer = bare_title(title), first_artist(artist)
-    if not song:
-        return None
-    failed = 0
-    for source in (deezer_covers, itunes_covers):
-        try:
-            for found_title, found_artist, art in source(song, singer, fetch):
-                if same_name(song, bare_title(found_title)) and (
-                    not singer or same_name(singer, found_artist)
+    tries = failed = 0
+    for song, singer in candidates(title, artist):
+        for source in (deezer_covers, itunes_covers):
+            tries += 1
+            try:
+                for found_title, found_artist, art in source(
+                    song, singer, fetch
                 ):
-                    return art
-        except (OSError, ValueError):
-            failed += 1
-    if failed == 2:
+                    if same_name(song, bare_title(found_title)) and (
+                        not singer or same_name(singer, found_artist)
+                    ):
+                        return art
+            except (OSError, ValueError):
+                failed += 1
+    if tries and failed == tries:
         raise OSError("no cover service answered")
     return None
 
