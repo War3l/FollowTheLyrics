@@ -436,9 +436,7 @@ def test_custom_colour_settings_and_text_style(tmp_path):
         "def on_text_style(brush, glow):\n"
         "    return QBrush(QColor('#123456')), 0.0\n"
     )
-    package = make_zip(
-        tmp_path / "style.zip", manifest, {"addon.py": source}
-    )
+    package = make_zip(tmp_path / "style.zip", manifest, {"addon.py": source})
     manager = AddonManager(tmp_path / "data")
     manager.install(package, enable=True)
     brush, glow = manager.text_style(QBrush(QColor("white")), 1.0)

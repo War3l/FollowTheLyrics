@@ -500,13 +500,10 @@ class Panel(QWidget):
                 elif item["type"] == "color":
                     picker = QPushButton(str(values[key]).upper())
                     picker.setCursor(Qt.CursorShape.PointingHandCursor)
-                    picker.setStyleSheet(
-                        "color: " + str(values[key]) + ";"
-                    )
+                    picker.setStyleSheet("color: " + str(values[key]) + ";")
                     picker.clicked.connect(
-                        lambda _=False, control=picker, addon=info.id,
-                        setting=key: self.pick_addon_color(
-                            control, addon, setting
+                        lambda _=False, control=picker, addon=info.id, setting=key: (
+                            self.pick_addon_color(control, addon, setting)
                         )
                     )
                     pages[page].add_row(item.get("label") or key, picker)

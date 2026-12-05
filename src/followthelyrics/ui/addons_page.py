@@ -975,9 +975,10 @@ class AddonsPage:
                 color_values[key] = str(values[key])
                 picker = QPushButton(str(values[key]).upper())
                 picker.clicked.connect(
-                    lambda _=False, setting=key, control=picker:
-                    self.choose_dialog_color(
-                        dialog, control, color_values, setting
+                    lambda _=False, setting=key, control=picker: (
+                        self.choose_dialog_color(
+                            dialog, control, color_values, setting
+                        )
                     )
                 )
                 fields.addRow(item.get("label") or key, picker)
