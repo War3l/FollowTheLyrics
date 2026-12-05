@@ -146,6 +146,10 @@ class AddonManager:
                 raise AddonError("Invalid add-on setting")
             if not isinstance(option.get("label", ""), str):
                 raise AddonError("Invalid add-on setting label")
+            if option.get("page") not in (
+                None, "display", "style", "music", "games", "general"
+            ):
+                raise AddonError("Invalid add-on settings page")
             default = option.get("default", False if kind == "boolean" else "")
             expected = bool if kind == "boolean" else str
             if not isinstance(default, expected):
