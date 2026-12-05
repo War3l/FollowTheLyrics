@@ -18,8 +18,8 @@ from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtGui import QRadialGradient
 from PyQt6.QtWidgets import QButtonGroup
-from PyQt6.QtWidgets import QComboBox
 from PyQt6.QtWidgets import QColorDialog
+from PyQt6.QtWidgets import QComboBox
 from PyQt6.QtWidgets import QFrame
 from PyQt6.QtWidgets import QGraphicsDropShadowEffect
 from PyQt6.QtWidgets import QGraphicsOpacityEffect

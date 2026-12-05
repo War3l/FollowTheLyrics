@@ -164,7 +164,9 @@ class AddonManager:
                 raise AddonError("Invalid add-on setting default")
             if isinstance(default, str) and len(default) > 2048:
                 raise AddonError("Add-on setting default is too long")
-            if kind == "color" and not re.fullmatch(r"#[0-9a-fA-F]{6}", default):
+            if kind == "color" and not re.fullmatch(
+                r"#[0-9a-fA-F]{6}", default
+            ):
                 raise AddonError("Invalid add-on colour default")
             keys.add(key)
         author = data.get("author", "")

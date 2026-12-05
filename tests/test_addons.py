@@ -3,6 +3,8 @@ import json
 import zipfile
 
 import pytest
+from PyQt6.QtGui import QBrush
+from PyQt6.QtGui import QColor
 from PyQt6.QtCore import QRect
 from PyQt6.QtCore import QRectF
 
@@ -414,8 +416,6 @@ def test_monitor_callbacks_and_theme_icon(tmp_path):
 
 
 def test_custom_colour_settings_and_text_style(tmp_path):
-    from PyQt6.QtGui import QBrush, QColor
-
     manifest = {
         "id": "style-addon",
         "name": "Styling test",
