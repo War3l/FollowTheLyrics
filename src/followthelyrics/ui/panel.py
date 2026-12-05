@@ -10,9 +10,9 @@ from PyQt6.QtGui import QBrush
 from PyQt6.QtGui import QColor
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtGui import QFont
-from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtGui import QFontMetricsF
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap

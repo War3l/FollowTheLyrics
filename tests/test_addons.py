@@ -3,7 +3,6 @@ import json
 import zipfile
 
 import pytest
-
 from PyQt6.QtCore import QRect
 from PyQt6.QtCore import QRectF
 
