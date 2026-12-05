@@ -513,7 +513,7 @@ class AddonManager:
                 icon = manifest.get("theme_icon")
                 if not isinstance(icon, str):
                     continue
-                if not re.fullmatch(r"[a-zA-Z0-9_-]+\\.png", icon):
+                if not re.fullmatch(r"[a-zA-Z0-9_-]+\.png", icon):
                     continue
                 path = self.root / addon_id / icon
                 if path.is_file() and not path.is_symlink():
