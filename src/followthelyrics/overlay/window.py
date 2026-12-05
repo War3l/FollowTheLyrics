@@ -118,6 +118,7 @@ class Overlay(QWidget):
         self._scratch = None
         self.windowing = windowing
         self.addon_manager = None
+        self.screen_areas = []
         self._fg_hook = None
         self._zones_key: tuple[Any, ...] = ()
         self._hero_cache = {}
@@ -136,6 +137,17 @@ class Overlay(QWidget):
         self.top_timer.start(500)
 
     def apply_geometry(self):
+        screens = QGuiApplication.screens()
+        selection = self.cfg.get("screen_selection", "auto")
+        self.screen_areas = []
+        if self.addon_manager is not None and selection != "auto":
+            layout = self.addon_manager.screen_layout(screens, selection)
+            if layout is not None:
+                bounds, self.screen_areas = layout
+                self.setGeometry(bounds)
+                self.update_zones()
+                self.reset_layout()
+                return
         screen = self.target_screen()
         if screen is None:
             return
@@ -187,7 +199,9 @@ class Overlay(QWidget):
         width, height = self.width(), self.height()
         self.zones = []
         wanted = (
-            [] if self.elsewhere else self.profile.get("zones_interdites", [])
+            []
+            if self.elsewhere or self.screen_areas
+            else self.profile.get("zones_interdites", [])
         )
         for z in wanted:
             with contextlib.suppress(KeyError, TypeError, ValueError):
