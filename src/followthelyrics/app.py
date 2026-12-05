@@ -70,6 +70,8 @@ class App:
         self.cyber = None
         self.addons = AddonManager(settings.DATA_DIR, version.current())
         self.overlay.addon_manager = self.addons
+        self.overlay.apply_geometry()
+        self.refresh_theme()
         self.addon_track = None
         cyber_files = self.addons.integration_dir("cyberpunk-2077")
         if cyber_mod.enabled() or cyber_files is not None:
@@ -166,6 +168,21 @@ class App:
             self.show_welcome()
         elif not minimized:
             self.show_panel()
+
+    def refresh_theme(self):
+        widgets.set_theme_icon(
+            self.addons.theme_icon_path(),
+            self.addons.theme_startup_animation(),
+        )
+        icon = widgets.make_icon()
+        self.app.setWindowIcon(icon)
+        if hasattr(self, "panel"):
+            self.panel.setWindowIcon(icon)
+            self.panel.refresh_brand_logo()
+        if hasattr(self, "tray"):
+            self.tray.setIcon(icon)
+        if getattr(self, "welcome", None) is not None:
+            self.welcome.setWindowIcon(icon)
 
     def setup_updates(self, updated):
         self.update_info = None
@@ -542,7 +559,7 @@ class App:
         self.cfg[key] = value
         settings.save_config(self.cfg)
         o = self.overlay
-        if key == "scale":
+        if key in ("scale", "screen_selection"):
             o.apply_geometry()
         elif key in ("mode", "position", "font", "translation", "stack"):
             o.reset_layout()
@@ -835,6 +852,9 @@ def main():
 
     desktop = platform_desktop.current()
     desktop.session.set_app_id("FollowTheLyrics.App")
+    QApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    )
     app = QApplication(sys.argv)
     app.setApplicationName("FollowTheLyrics")
     app.setQuitOnLastWindowClosed(False)
