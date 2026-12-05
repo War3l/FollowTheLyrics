@@ -3,10 +3,10 @@ import json
 import zipfile
 
 import pytest
-from PyQt6.QtGui import QBrush
-from PyQt6.QtGui import QColor
 from PyQt6.QtCore import QRect
 from PyQt6.QtCore import QRectF
+from PyQt6.QtGui import QBrush
+from PyQt6.QtGui import QColor
 
 from followthelyrics.addons import catalogue as cat
 from followthelyrics.addons.manager import AddonError
