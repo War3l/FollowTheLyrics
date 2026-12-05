@@ -146,9 +146,7 @@ class AddonManager:
                 raise AddonError("Invalid add-on setting")
             if not isinstance(option.get("label", ""), str):
                 raise AddonError("Invalid add-on setting label")
-            default = option.get(
-                "default", False if kind == "boolean" else ""
-            )
+            default = option.get("default", False if kind == "boolean" else "")
             expected = bool if kind == "boolean" else str
             if not isinstance(default, expected):
                 raise AddonError("Invalid add-on setting default")
@@ -182,9 +180,7 @@ class AddonManager:
         values = {}
         for item in definitions:
             kind = item["type"]
-            default = item.get(
-                "default", False if kind == "boolean" else ""
-            )
+            default = item.get("default", False if kind == "boolean" else "")
             value = saved.get(item["key"], default)
             expected = bool if kind == "boolean" else str
             values[item["key"]] = (
@@ -214,17 +210,14 @@ class AddonManager:
         self._write_state()
         module = self.modules.get(addon_id)
         callback = (
-            getattr(module, "on_settings_changed", None)
-            if module else None
+            getattr(module, "on_settings_changed", None) if module else None
         )
         if callable(callback):
             try:
                 callback(dict(values))
             except Exception as exc:
                 self.errors[addon_id] = str(exc)
-                logger.exception(
-                    "Add-on %s failed updating settings", addon_id
-                )
+                logger.exception("Add-on %s failed updating settings", addon_id)
 
     def _kind(self, addon_id: str) -> str:
         return self._installed_manifest(addon_id).get("type", "ftl")
@@ -500,9 +493,7 @@ class AddonManager:
                     active = bool(callback(context)) or active
                 except Exception as exc:
                     self.errors[addon_id] = str(exc)
-                    logger.exception(
-                        "Add-on %s failed checking HUD", addon_id
-                    )
+                    logger.exception("Add-on %s failed checking HUD", addon_id)
         return active
 
     def render_hud(self, painter, context: dict) -> None:
@@ -514,9 +505,7 @@ class AddonManager:
                     callback(painter, context)
                 except Exception as exc:
                     self.errors[addon_id] = str(exc)
-                    logger.exception(
-                        "Add-on %s failed rendering HUD", addon_id
-                    )
+                    logger.exception("Add-on %s failed rendering HUD", addon_id)
                 finally:
                     painter.restore()
 
