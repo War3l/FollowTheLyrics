@@ -334,3 +334,31 @@ def test_render_and_lyrics_hooks_with_existing_addons(tmp_path):
     manager.disable("drawing-addon")
     manager.render_text_effects(painter, "ignored")
     assert painter.effects == ["text-path"]
+
+
+def test_setting_pages_allow_existing_tabs(tmp_path):
+    manifest = {
+        "id": "page-addon",
+        "name": "Page add-on",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "settings": [
+            {
+                "key": "waveform",
+                "type": "boolean",
+                "label": "Instrumental waveform",
+                "page": "music",
+                "default": True,
+            }
+        ],
+    }
+    package = make_zip(tmp_path / "page.zip", manifest, {"addon.py": ""})
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    assert manager.setting_definitions("page-addon")[0]["page"] == "music"
+    manifest["settings"][0]["page"] = "invalid"
+    bad = make_zip(tmp_path / "invalid.zip", manifest, {"addon.py": ""})
+    with pytest.raises(AddonError, match="settings page"):
+        manager.peek(bad)
+    manager.shutdown()

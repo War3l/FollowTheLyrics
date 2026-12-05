@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import QLabel
 from PyQt6.QtWidgets import QLineEdit
 from PyQt6.QtWidgets import QListWidget
 from PyQt6.QtWidgets import QListWidgetItem
+from PyQt6.QtWidgets import QMessageBox
 from PyQt6.QtWidgets import QPushButton
 from PyQt6.QtWidgets import QScrollArea
 from PyQt6.QtWidgets import QSlider
@@ -375,6 +376,8 @@ class Panel(QWidget):
             self.pages[key] = self.make_page(builder())
             self.stack.addWidget(self.pages[key])
         main.addWidget(self.stack, 1)
+        self._addon_cards = []
+        self.refresh_addon_settings()
 
         self._fade_fx = None
         self._fade_anim = widgets.make_anim(self, self._fade_step, 240)
@@ -454,6 +457,61 @@ class Panel(QWidget):
         lay.addStretch(1)
         scroll.setWidget(content)
         return scroll
+
+    def refresh_addon_settings(self):
+        for card in self._addon_cards:
+            card.setParent(None)
+            card.deleteLater()
+        self._addon_cards.clear()
+        for info in self.app.addons.list_addons():
+            if info.kind != "ftl" or not info.enabled:
+                continue
+            definitions = self.app.addons.setting_definitions(info.id)
+            values = self.app.addons.get_settings(info.id)
+            pages = {}
+            for item in definitions:
+                page = item.get("page")
+                if page not in self.pages:
+                    continue
+                if page not in pages:
+                    card = Card(info.name)
+                    pages[page] = card
+                    content = self.pages[page].widget()
+                    if content is None:
+                        continue
+                    layout = content.layout()
+                    if layout is None:
+                        continue
+                    layout.insertWidget(layout.count() - 1, card)
+                    self._addon_cards.append(card)
+                key = item["key"]
+                if item["type"] == "boolean":
+                    toggle = widgets.Toggle()
+                    toggle.setChecked(bool(values[key]))
+                    toggle.toggled.connect(
+                        lambda value, addon=info.id, setting=key: (
+                            self.save_addon_setting(addon, setting, value)
+                        )
+                    )
+                    pages[page].add_row(item.get("label") or key, toggle)
+                else:
+                    text_field = QLineEdit(str(values[key]))
+                    text_field.setMaxLength(2048)
+                    text_field.editingFinished.connect(
+                        lambda field=text_field, addon=info.id, setting=key: (
+                            self.save_addon_setting(
+                                addon, setting, field.text()
+                            )
+                        )
+                    )
+                    pages[page].add_row(item.get("label") or key, text_field)
+
+    def save_addon_setting(self, addon_id, key, value):
+        try:
+            self.app.addons.set_settings(addon_id, {key: value})
+        except Exception as exc:
+            logger.exception("Could not save add-on setting")
+            QMessageBox.warning(self, "Add-on settings", str(exc))
 
     def go_main(self, key):
         self.go(self.last_sub if key == "addons" else key)
