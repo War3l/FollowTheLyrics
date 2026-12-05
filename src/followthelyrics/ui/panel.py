@@ -12,11 +12,13 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtGui import QFont
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtGui import QFontMetricsF
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtGui import QRadialGradient
 from PyQt6.QtWidgets import QButtonGroup
+from PyQt6.QtWidgets import QComboBox
 from PyQt6.QtWidgets import QFrame
 from PyQt6.QtWidgets import QGraphicsDropShadowEffect
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
@@ -395,20 +397,19 @@ class Panel(QWidget):
         self.anim_timer.start(33)
         self.refresh()
 
+    def refresh_brand_logo(self):
+        image = widgets.icon_pixmap(184)
+        image.setDevicePixelRatio(4.0)
+        self.brand_logo.setPixmap(image)
+
     def build_topbar(self):
         bar = QWidget()
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(0, 0, 14, 0)
         lay.setSpacing(12)
-        mark = QPixmap(92, 92)
-        mark.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(mark)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        widgets.draw_logo_glow(painter, QRectF(14, 14, 64, 64))
-        painter.end()
-        mark.setDevicePixelRatio(2.0)
         logo = QLabel()
-        logo.setPixmap(mark)
+        self.brand_logo = logo
+        self.refresh_brand_logo()
         logo.setFixedSize(46, 46)
         logo.setToolTip(f"{settings.SHOWN_NAME} {version.current()}")
         lay.addWidget(logo)
@@ -459,6 +460,7 @@ class Panel(QWidget):
         return scroll
 
     def refresh_addon_settings(self):
+        self.refresh_screen_choices()
         for card in self._addon_cards:
             card.setParent(None)
             card.deleteLater()
@@ -739,6 +741,10 @@ class Panel(QWidget):
         modes.lay.addLayout(cards)
 
         place = Card(i18n.tr("Placement et taille"))
+        self.screen_choice = QComboBox()
+        self.screen_choice.currentIndexChanged.connect(self.screen_selected)
+        self.refresh_screen_choices()
+        place.add_row(i18n.tr("Monitors"), self.screen_choice)
         self.position = widgets.Segmented(translated(settings.POSITIONS))
         self.position.changed.connect(lambda k: self.set("position", k))
         self.position_row = place.add_row(
@@ -787,6 +793,36 @@ class Panel(QWidget):
             ),
         )
         return [modes, place, extra]
+
+    def refresh_screen_choices(self):
+        if not hasattr(self, "screen_choice"):
+            return
+        screens = QGuiApplication.screens()
+        choices = {"auto": "Automatic"}
+        choices.update(
+            {
+                f"screen:{i}": f"Monitor {i + 1}: {screen.name()}"
+                for i, screen in enumerate(screens)
+            }
+        )
+        self.app.addons.screen_choices(choices, screens)
+        desired = self.app.cfg.get("screen_selection", "auto")
+        self.screen_choice.blockSignals(True)
+        try:
+            self.screen_choice.clear()
+            for key, label in choices.items():
+                self.screen_choice.addItem(label, key)
+            idx = self.screen_choice.findData(desired)
+            self.screen_choice.setCurrentIndex(max(0, idx))
+        finally:
+            self.screen_choice.blockSignals(False)
+
+    def screen_selected(self, index):
+        if self._building or index < 0:
+            return
+        choice = self.screen_choice.itemData(index)
+        if choice is not None:
+            self.set("screen_selection", choice)
 
     def build_style(self):
         self.preview = FontPreview(self.app)

@@ -128,6 +128,7 @@ RECOMMENDED_FONTS = [
 DEFAULTS: dict[str, Any] = {
     "mode": "edit",
     "position": "left",
+    "screen_selection": "auto",
     "color": "album",
     "font": "Segoe UI Variable Display",
     "style": "kinetic",

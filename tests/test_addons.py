@@ -3,6 +3,8 @@ import json
 import zipfile
 
 import pytest
+from PyQt6.QtCore import QRect
+from PyQt6.QtCore import QRectF
 
 from followthelyrics.addons import catalogue as cat
 from followthelyrics.addons.manager import AddonError
@@ -361,4 +363,51 @@ def test_setting_pages_allow_existing_tabs(tmp_path):
     bad = make_zip(tmp_path / "invalid.zip", manifest, {"addon.py": ""})
     with pytest.raises(AddonError, match="settings page"):
         manager.peek(bad)
+    manager.shutdown()
+
+
+def test_monitor_callbacks_and_theme_icon(tmp_path):
+    manifest = {
+        "id": "screen-theme",
+        "name": "Screen and theme",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "theme_icon": "icon.png",
+        "settings": [
+            {
+                "key": "startup_animation",
+                "type": "boolean",
+                "default": True,
+            }
+        ],
+    }
+    source = (
+        "from PyQt6.QtCore import QRect, QRectF\n"
+        "def on_screen_choices(choices, screens):\n"
+        "    choices['all'] = 'All screens'\n"
+        "def on_screen_layout(screens, selection):\n"
+        "    if selection == 'all':\n"
+        "        return QRect(0, 0, 200, 100), [QRectF(0, 0, 200, 100)]\n"
+    )
+    package = make_zip(
+        tmp_path / "theme.zip",
+        manifest,
+        {"addon.py": source, "icon.png": b"PNG"},
+    )
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    assert manager.screen_choices({"auto": "Automatic"}, [None])["all"] == (
+        "All screens"
+    )
+    bounds, areas = manager.screen_layout([None], "all")
+    assert bounds == QRect(0, 0, 200, 100)
+    assert areas == [QRectF(0, 0, 200, 100)]
+    assert manager.screen_layout([None], "auto") is None
+    assert manager.theme_icon_path().name == "icon.png"
+    assert manager.theme_startup_animation()
+    manager.set_settings("screen-theme", {"startup_animation": False})
+    assert not manager.theme_startup_animation()
+    manager.disable("screen-theme")
+    assert manager.theme_icon_path() is None
     manager.shutdown()
