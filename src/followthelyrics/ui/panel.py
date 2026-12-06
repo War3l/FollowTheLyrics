@@ -716,6 +716,7 @@ class Panel(QWidget):
 
     def build_home(self):
         hero = Card()
+        hero.setObjectName("ThemeNowPlaying")
         hero.lay.setSpacing(16)
         top = QHBoxLayout()
         top.setSpacing(22)
@@ -783,6 +784,7 @@ class Panel(QWidget):
         )
 
         demo = Card()
+        demo.setObjectName("ThemeQuickSettings")
         self.quick_mode = widgets.Segmented(
             {k: i18n.tr(title) for k, (title, _d) in settings.MODES.items()}
         )
@@ -1981,13 +1983,17 @@ class Panel(QWidget):
                 self.rect(), QColor("#090713") if sidebar else QColor(widgets.BG)
             )
         w, h = self.width(), self.height()
+        aura = (
+            [QColor("#4f1988"), QColor("#2c1554"), QColor("#43186b")]
+            if sidebar else self._aura
+        )
         for (cx, cy, radius, strength), col in zip(
             (
                 (0.04, -0.05, 0.72, 120),
                 (1.02, 0.18, 0.62, 92),
                 (0.55, 1.12, 0.70, 84),
             ),
-            self._aura,
+            aura,
             strict=False,
         ):
             glow = QRadialGradient(QPointF(w * cx, h * cy), w * radius)
