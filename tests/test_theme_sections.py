@@ -37,7 +37,7 @@ def install_theme(tmp_path, *, sections=None, parts=None):
                 "default": True,
                 "page": "general",
             }
-            for key in sections.values()
+            for key in ("skin_sidebar", "skin_track", "skin_accent")
         ],
     }
     package = tmp_path / "theme.zip"
