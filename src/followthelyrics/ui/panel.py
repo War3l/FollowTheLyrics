@@ -13,6 +13,7 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtGui import QFontMetricsF
 from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QIcon
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
@@ -329,6 +330,13 @@ class Panel(QWidget):
         main.setContentsMargins(36, 20, 22, 0)
         main.setSpacing(18)
         main.addWidget(self.build_topbar())
+        self.theme_header = QLabel("FollowTheLyrics  —  Cat's Edition")
+        self.theme_header.setProperty("themeHeader", True)
+        main.addWidget(self.theme_header)
+        self.theme_header_rule = QFrame()
+        self.theme_header_rule.setProperty("themeRule", True)
+        self.theme_header_rule.setFixedHeight(1)
+        main.addWidget(self.theme_header_rule)
         self.subnav = widgets.TopNav(
             [
                 (k, i18n.tr(label), icon)
@@ -409,20 +417,33 @@ class Panel(QWidget):
     def build_theme_sidebar(self):
         sidebar = QFrame(self)
         sidebar.setObjectName("ThemeSidebar")
-        sidebar.setFixedWidth(238)
+        sidebar.setFixedWidth(230)
         lay = QVBoxLayout(sidebar)
         lay.setContentsMargins(14, 24, 14, 22)
         lay.setSpacing(7)
-        brand = QLabel("FollowTheLyrics")
+        brand = QLabel("▶  FollowTheLyrics")
         brand.setProperty("themeBrand", True)
         lay.addWidget(brand)
-        edition = QLabel("CAT'S EDITION")
+        edition = QLabel("Cat's Edition  /  MIDNIGHT VIOLET")
         edition.setProperty("themeEdition", True)
         lay.addWidget(edition)
-        lay.addSpacing(28)
+        lay.addSpacing(25)
         self.theme_sidebar_buttons = {}
-        for key, raw_label, _icon, _title, _hint in PAGES:
-            control = QPushButton(i18n.tr(raw_label))
+        for key, raw_label, icon_name, _title, _hint in PAGES:
+            display_name = "Now Playing" if key == "home" else i18n.tr(raw_label)
+            if key == "general":
+                display_name = "Settings"
+            control = QPushButton(display_name)
+            pic = QPixmap(24, 24)
+            pic.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(pic)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            widgets.draw_icon(
+                painter, icon_name, QRectF(2, 2, 20, 20), "#d8c3ff"
+            )
+            painter.end()
+            control.setIcon(QIcon(pic))
+            control.setIconSize(QSize(20, 20))
             control.setProperty("themeNav", True)
             control.setProperty("active", False)
             control.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -441,8 +462,12 @@ class Panel(QWidget):
     def refresh_theme_layout(self):
         sidebar = self.app.addons.theme_layout() == "sidebar"
         self.theme_sidebar.setVisible(sidebar)
+        self.theme_song_label.setVisible(sidebar)
+        self.theme_lyric_label.setVisible(sidebar)
         self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
+        self.theme_header.setVisible(sidebar)
+        self.theme_header_rule.setVisible(sidebar)
         margins = (24, 18, 24, 8) if sidebar else (36, 20, 22, 0)
         content_layout = self.main_content.layout()
         if content_layout is not None:
@@ -721,6 +746,9 @@ class Panel(QWidget):
     def build_home(self):
         hero = Card()
         hero.setObjectName("ThemeNowPlaying")
+        self.theme_song_label = QLabel("NOW PLAYING")
+        self.theme_song_label.setProperty("themeSongLabel", True)
+        hero.add(self.theme_song_label)
         hero.lay.setSpacing(16)
         top = QHBoxLayout()
         top.setSpacing(22)
@@ -758,6 +786,9 @@ class Panel(QWidget):
         sep.setFixedHeight(1)
         sep.setProperty("role", "sep")
         hero.add(sep)
+        self.theme_lyric_label = QLabel("LIVE LYRICS")
+        self.theme_lyric_label.setProperty("themeSongLabel", True)
+        hero.add(self.theme_lyric_label)
         self.lyric = QLabel()
         self.lyric.setProperty("role", "lyric")
         self.lyric.setWordWrap(True)
