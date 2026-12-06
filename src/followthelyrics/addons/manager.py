@@ -180,8 +180,14 @@ class AddonManager:
             raise AddonError("Invalid theme accent")
         ui = data.get("theme_ui", {})
         allowed_labels = {
-            "brand", "subtitle", "header", "footer", "home_label",
-            "settings_label", "now_playing_label", "lyrics_label",
+            "brand",
+            "subtitle",
+            "header",
+            "footer",
+            "home_label",
+            "settings_label",
+            "now_playing_label",
+            "lyrics_label",
         }
         if not isinstance(ui, dict) or set(ui) - (
             allowed_labels | {"background", "aura"}
