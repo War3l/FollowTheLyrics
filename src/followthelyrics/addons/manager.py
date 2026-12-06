@@ -579,7 +579,9 @@ class AddonManager:
                     raise AddonError("Theme stylesheet exceeds 64 KiB")
                 return path.read_text(encoding="utf-8")
             except (OSError, UnicodeError, AddonError):
-                logger.exception("Could not load theme stylesheet for %s", addon_id)
+                logger.exception(
+                    "Could not load theme stylesheet for %s", addon_id
+                )
         return ""
 
     def theme_icon_path(self) -> Path | None:
