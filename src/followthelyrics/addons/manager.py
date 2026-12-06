@@ -187,7 +187,20 @@ class AddonManager:
             raise AddonError(f"Cannot read add-on {addon_id}: {exc}") from exc
 
     def setting_definitions(self, addon_id: str) -> list[dict]:
-        return self._installed_manifest(addon_id).get("settings", [])
+        manifest = self._installed_manifest(addon_id)
+        definitions = manifest.get("settings", [])
+        # Older Lyric Styling packages predate tab-specific settings. Route
+        # their appearance controls to Style without changing saved values or
+        # requiring users to reinstall the add-on.
+        if (
+            addon_id == "lyric-styling"
+            or manifest["name"].casefold() == "lyric styling"
+        ):
+            return [
+                {**item, "page": item.get("page") or "style"}
+                for item in definitions
+            ]
+        return definitions
 
     def get_settings(self, addon_id: str) -> dict:
         definitions = self.setting_definitions(addon_id)

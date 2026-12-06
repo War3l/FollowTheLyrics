@@ -512,3 +512,48 @@ def test_drawing_failure_disables_addon_once(tmp_path, callback, action):
     assert restarted.get("crashing-render").enabled is False
     restarted.shutdown()
     manager.shutdown()
+
+
+def test_legacy_lyric_styling_routes_to_style_without_data_loss(tmp_path):
+    manifest = {
+        "id": "lyric-styling",
+        "name": "Lyric Styling",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "settings": [
+            {"key": "text_color", "type": "color", "default": "#ffffff"},
+            {"key": "glow", "type": "boolean", "default": True},
+            {
+                "key": "depth",
+                "type": "text",
+                "default": "2",
+                "page": "display",
+            },
+        ],
+    }
+    manager = AddonManager(tmp_path / "data")
+    manager.install(
+        make_zip(tmp_path / "styling.zip", manifest, {"addon.py": ""}),
+        enable=True,
+    )
+    manager.set_settings(
+        "lyric-styling", {"text_color": "#aabbcc", "glow": False}
+    )
+    definitions = manager.setting_definitions("lyric-styling")
+    assert [item["page"] for item in definitions] == [
+        "style", "style", "display"
+    ]
+    assert manager.get_settings("lyric-styling") == {
+        "text_color": "#aabbcc",
+        "glow": False,
+        "depth": "2",
+    }
+    # The routing is only presentation metadata, not a manifest mutation.
+    assert "page" not in manager._installed_manifest("lyric-styling")[
+        "settings"
+    ][0]
+    manager.shutdown()
+    restarted = AddonManager(tmp_path / "data")
+    assert restarted.get_settings("lyric-styling")["text_color"] == "#aabbcc"
+    restarted.shutdown()
