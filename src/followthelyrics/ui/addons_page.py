@@ -936,8 +936,9 @@ class AddonsPage:
             toggle.setChecked(info.enabled)
             toggle.toggled.connect(lambda on, i=info.id: self.toggle(i, on))
             line.addWidget(toggle)
-            if info.kind == "ftl" and self.app.addons.setting_definitions(
-                info.id
+            if info.kind == "ftl" and any(
+                not setting.get("page")
+                for setting in self.app.addons.setting_definitions(info.id)
             ):
                 configure = self.button("Configure")
                 configure.clicked.connect(
@@ -956,7 +957,13 @@ class AddonsPage:
             control.setText(values[key].upper())
 
     def configure(self, addon_id):
-        definitions = self.app.addons.setting_definitions(addon_id)
+        definitions = [
+            setting
+            for setting in self.app.addons.setting_definitions(addon_id)
+            if not setting.get("page")
+        ]
+        if not definitions:
+            return
         values = self.app.addons.get_settings(addon_id)
         dialog = QDialog(self.installed.window())
         dialog.setWindowTitle("Add-on settings")
