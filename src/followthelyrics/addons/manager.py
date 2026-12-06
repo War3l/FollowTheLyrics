@@ -282,7 +282,7 @@ class AddonManager:
             or set(parts) - allowed_sections
             or any(
                 not isinstance(filename, str)
-                or not re.fullmatch(r"[a-zA-Z0-9_-]+\\.qss", filename)
+                or not re.fullmatch(r"[a-zA-Z0-9_-]+\.qss", filename)
                 for filename in parts.values()
             )
         ):
@@ -732,7 +732,7 @@ class AddonManager:
                         raise AddonError("Theme stylesheet exceeds 64 KiB")
                     styles.append(path.read_text(encoding="utf-8"))
                 if styles:
-                    return "\\n".join(styles)
+                    return "\n".join(styles)
             except (OSError, UnicodeError, AddonError):
                 logger.exception(
                     "Could not load theme stylesheet for %s", addon_id
