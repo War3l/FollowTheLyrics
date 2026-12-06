@@ -170,6 +170,12 @@ class AddonManager:
             ):
                 raise AddonError("Invalid add-on colour default")
             keys.add(key)
+        skin = data.get("theme_qss")
+        if skin is not None and (
+            not isinstance(skin, str)
+            or not re.fullmatch(r"[a-zA-Z0-9_-]+\.qss", skin)
+        ):
+            raise AddonError("Invalid theme stylesheet filename")
         author = data.get("author", "")
         if not isinstance(author, str) or (
             author and not re.fullmatch(LOGIN_RE, author)
@@ -529,6 +535,24 @@ class AddonManager:
                     "Add-on %s failed setting screen layout", addon_id
                 )
         return None
+
+    def theme_stylesheet(self) -> str:
+        """Return the enabled theme add-on stylesheet, if one is installed."""
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                filename = manifest.get("theme_qss")
+                if not filename:
+                    continue
+                path = self.root / addon_id / filename
+                if path.is_symlink() or not path.is_file():
+                    continue
+                if path.stat().st_size > 64 * 1024:
+                    raise AddonError("Theme stylesheet exceeds 64 KiB")
+                return path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError, AddonError):
+                logger.exception("Could not load theme stylesheet for %s", addon_id)
+        return ""
 
     def theme_icon_path(self) -> Path | None:
         for addon_id in list(self.modules):

@@ -557,3 +557,43 @@ def test_legacy_lyric_styling_routes_to_style_without_data_loss(tmp_path):
     restarted = AddonManager(tmp_path / "data")
     assert restarted.get_settings("lyric-styling")["text_color"] == "#aabbcc"
     restarted.shutdown()
+
+
+def test_theme_stylesheet_only_applies_while_enabled(tmp_path):
+    manifest = {
+        "id": "cats-edition",
+        "name": "Cat's Edition Theme",
+        "version": "1.1.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "theme_qss": "cat-theme.qss",
+    }
+    package = make_zip(
+        tmp_path / "cat-theme.zip",
+        manifest,
+        {"addon.py": "", "cat-theme.qss": "QWidget#Panel { color: #b985ff; }"},
+    )
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    assert "#b985ff" in manager.theme_stylesheet()
+    manager.disable("cats-edition")
+    assert manager.theme_stylesheet() == ""
+    manager.shutdown()
+
+
+def test_theme_stylesheet_rejects_unsafe_filename(tmp_path):
+    manifest = {
+        "id": "cats-edition",
+        "name": "Cat's Edition Theme",
+        "version": "1.1.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "theme_qss": "../unsafe.qss",
+    }
+    package = make_zip(
+        tmp_path / "unsafe-theme.zip", manifest, {"addon.py": ""}
+    )
+    manager = AddonManager(tmp_path / "data")
+    with pytest.raises(AddonError, match="stylesheet filename"):
+        manager.peek(package)
+    manager.shutdown()
