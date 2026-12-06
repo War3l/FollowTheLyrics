@@ -13,6 +13,7 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtGui import QFontMetricsF
 from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QIcon
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
@@ -329,6 +330,13 @@ class Panel(QWidget):
         main.setContentsMargins(36, 20, 22, 0)
         main.setSpacing(18)
         main.addWidget(self.build_topbar())
+        self.theme_header = QLabel("FollowTheLyrics")
+        self.theme_header.setProperty("themeHeader", True)
+        main.addWidget(self.theme_header)
+        self.theme_header_rule = QFrame()
+        self.theme_header_rule.setProperty("themeRule", True)
+        self.theme_header_rule.setFixedHeight(1)
+        main.addWidget(self.theme_header_rule)
         self.subnav = widgets.TopNav(
             [
                 (k, i18n.tr(label), icon)
@@ -409,20 +417,32 @@ class Panel(QWidget):
     def build_theme_sidebar(self):
         sidebar = QFrame(self)
         sidebar.setObjectName("ThemeSidebar")
-        sidebar.setFixedWidth(238)
+        sidebar.setFixedWidth(230)
         lay = QVBoxLayout(sidebar)
         lay.setContentsMargins(14, 24, 14, 22)
         lay.setSpacing(7)
         brand = QLabel("FollowTheLyrics")
+        self.theme_brand = brand
         brand.setProperty("themeBrand", True)
         lay.addWidget(brand)
-        edition = QLabel("CAT'S EDITION")
+        edition = QLabel("")
+        self.theme_subtitle = edition
         edition.setProperty("themeEdition", True)
         lay.addWidget(edition)
-        lay.addSpacing(28)
+        lay.addSpacing(25)
         self.theme_sidebar_buttons = {}
-        for key, raw_label, _icon, _title, _hint in PAGES:
+        for key, raw_label, icon_name, _title, _hint in PAGES:
             control = QPushButton(i18n.tr(raw_label))
+            pic = QPixmap(24, 24)
+            pic.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(pic)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            widgets.draw_icon(
+                painter, icon_name, QRectF(2, 2, 20, 20), "#cfcfd6"
+            )
+            painter.end()
+            control.setIcon(QIcon(pic))
+            control.setIconSize(QSize(20, 20))
             control.setProperty("themeNav", True)
             control.setProperty("active", False)
             control.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -432,7 +452,8 @@ class Panel(QWidget):
             lay.addWidget(control)
             self.theme_sidebar_buttons[key] = control
         lay.addStretch(1)
-        footer = QLabel(f"Cat's Edition  •  v{version.current()}")
+        footer = QLabel(f"FollowTheLyrics  •  v{version.current()}")
+        self.theme_footer = footer
         footer.setProperty("themeFooter", True)
         lay.addWidget(footer)
         sidebar.hide()
@@ -441,8 +462,46 @@ class Panel(QWidget):
     def refresh_theme_layout(self):
         sidebar = self.app.addons.theme_layout() == "sidebar"
         self.theme_sidebar.setVisible(sidebar)
+        ui = self.app.addons.theme_ui()
+        self.theme_brand.setText(ui.get("brand", "FollowTheLyrics"))
+        self.theme_subtitle.setText(ui.get("subtitle", ""))
+        self.theme_subtitle.setVisible(sidebar and bool(ui.get("subtitle")))
+        self.theme_header.setText(
+            ui.get("header", ui.get("brand", "FollowTheLyrics"))
+        )
+        self.theme_footer.setText(
+            ui.get("footer", f"FollowTheLyrics  •  v{version.current()}")
+        )
+        self.theme_song_label.setText(
+            ui.get("now_playing_label", "NOW PLAYING")
+        )
+        self.theme_lyric_label.setText(ui.get("lyrics_label", "LIVE LYRICS"))
+        self.theme_sidebar_buttons["home"].setText(
+            ui.get("home_label", i18n.tr("Accueil"))
+        )
+        self.theme_sidebar_buttons["general"].setText(
+            ui.get("settings_label", i18n.tr("Général"))
+        )
+        self.theme_song_label.setVisible(sidebar)
+        self.theme_lyric_label.setVisible(sidebar)
+        track_margin = 18 if sidebar else 0
+        track_layout = self.theme_track_frame.layout()
+        lyrics_layout = self.theme_lyrics_frame.layout()
+        if track_layout is not None:
+            track_layout.setContentsMargins(
+                track_margin, track_margin, track_margin, track_margin
+            )
+        if lyrics_layout is not None:
+            lyrics_layout.setContentsMargins(
+                track_margin,
+                12 if sidebar else 0,
+                track_margin,
+                12 if sidebar else 0,
+            )
         self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
+        self.theme_header.setVisible(sidebar)
+        self.theme_header_rule.setVisible(sidebar)
         margins = (24, 18, 24, 8) if sidebar else (36, 20, 22, 0)
         content_layout = self.main_content.layout()
         if content_layout is not None:
@@ -721,6 +780,9 @@ class Panel(QWidget):
     def build_home(self):
         hero = Card()
         hero.setObjectName("ThemeNowPlaying")
+        self.theme_song_label = QLabel("NOW PLAYING")
+        self.theme_song_label.setProperty("themeSongLabel", True)
+        hero.add(self.theme_song_label)
         hero.lay.setSpacing(16)
         top = QHBoxLayout()
         top.setSpacing(22)
@@ -753,20 +815,32 @@ class Panel(QWidget):
         self.progress = widgets.ProgressView()
         box.addWidget(self.progress)
         top.addLayout(box, 1)
-        hero.lay.addLayout(top)
+        self.theme_track_frame = QFrame()
+        self.theme_track_frame.setObjectName("ThemeTrackFrame")
+        self.theme_track_frame.setLayout(top)
+        hero.add(self.theme_track_frame)
         sep = QFrame()
         sep.setFixedHeight(1)
         sep.setProperty("role", "sep")
         hero.add(sep)
+        self.theme_lyric_label = QLabel("LIVE LYRICS")
+        self.theme_lyric_label.setProperty("themeSongLabel", True)
+        hero.add(self.theme_lyric_label)
         self.lyric = QLabel()
         self.lyric.setProperty("role", "lyric")
         self.lyric.setWordWrap(True)
         self.lyric.setMinimumHeight(34)
-        hero.add(self.lyric)
         self.lyric_tr = QLabel()
         self.lyric_tr.setProperty("role", "hint")
         self.lyric_tr.setWordWrap(True)
-        hero.add(self.lyric_tr)
+        self.theme_lyrics_frame = QFrame()
+        self.theme_lyrics_frame.setObjectName("ThemeLyricsFrame")
+        lyrics_layout = QVBoxLayout(self.theme_lyrics_frame)
+        lyrics_layout.setContentsMargins(0, 0, 0, 0)
+        lyrics_layout.setSpacing(6)
+        lyrics_layout.addWidget(self.lyric)
+        lyrics_layout.addWidget(self.lyric_tr)
+        hero.add(self.theme_lyrics_frame)
 
         self.fs_warn = QLabel()
         self.fs_warn.setProperty("role", "warn")
@@ -1973,12 +2047,10 @@ class Panel(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         glass = self.glass_on()
-        sidebar = self.app.addons.theme_layout() == "sidebar"
-        base = (
-            QColor(8, 6, 16, 200 if glass else 255)
-            if sidebar
-            else QColor(6, 6, 8, 150 if glass else 255)
-        )
+        ui = self.app.addons.theme_ui()
+        bg = ui.get("background")
+        base = QColor(bg) if bg else QColor(6, 6, 8)
+        base.setAlpha(150 if glass else 255)
         if self._can_glass:
             p.setCompositionMode(
                 QPainter.CompositionMode.CompositionMode_Source
@@ -1988,16 +2060,10 @@ class Panel(QWidget):
                 QPainter.CompositionMode.CompositionMode_SourceOver
             )
         else:
-            p.fillRect(
-                self.rect(),
-                QColor("#090713") if sidebar else QColor(widgets.BG),
-            )
+            p.fillRect(self.rect(), QColor(bg) if bg else QColor(widgets.BG))
         w, h = self.width(), self.height()
-        aura = (
-            [QColor("#4f1988"), QColor("#2c1554"), QColor("#43186b")]
-            if sidebar
-            else self._aura
-        )
+        aura_colors = ui.get("aura")
+        aura = [QColor(c) for c in aura_colors] if aura_colors else self._aura
         for (cx, cy, radius, strength), col in zip(
             (
                 (0.04, -0.05, 0.72, 120),

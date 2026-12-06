@@ -178,6 +178,44 @@ class AddonManager:
             or not re.fullmatch(r"#[0-9a-fA-F]{6}", theme_accent)
         ):
             raise AddonError("Invalid theme accent")
+        ui = data.get("theme_ui", {})
+        allowed_labels = {
+            "brand",
+            "subtitle",
+            "header",
+            "footer",
+            "home_label",
+            "settings_label",
+            "now_playing_label",
+            "lyrics_label",
+        }
+        if not isinstance(ui, dict) or set(ui) - (
+            allowed_labels | {"background", "aura"}
+        ):
+            raise AddonError("Invalid theme UI metadata")
+        for key in allowed_labels:
+            value = ui.get(key)
+            if value is not None and (
+                not isinstance(value, str) or len(value) > 160
+            ):
+                raise AddonError("Invalid theme UI label")
+        background = ui.get("background")
+        if background is not None and (
+            not isinstance(background, str)
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", background)
+        ):
+            raise AddonError("Invalid theme background")
+        aura = ui.get("aura")
+        if aura is not None and (
+            not isinstance(aura, list)
+            or len(aura) != 3
+            or any(
+                not isinstance(color, str)
+                or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+                for color in aura
+            )
+        ):
+            raise AddonError("Invalid theme aura")
         skin = data.get("theme_qss")
         if skin is not None and (
             not isinstance(skin, str)
@@ -543,6 +581,17 @@ class AddonManager:
                     "Add-on %s failed setting screen layout", addon_id
                 )
         return None
+
+    def theme_ui(self) -> dict:
+        """Return presentation options from the first enabled sidebar theme."""
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                if manifest.get("theme_layout") == "sidebar":
+                    return dict(manifest.get("theme_ui", {}))
+            except AddonError:
+                logger.exception("Could not read UI metadata for %s", addon_id)
+        return {}
 
     def theme_layout(self) -> str:
         for addon_id in list(self.modules):
