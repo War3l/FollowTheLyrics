@@ -1643,7 +1643,7 @@ class Panel(QWidget):
         self._title_glow.setColor(widgets.alpha(accent, 150))
         edge = "rgba(255,255,255,0.15)"
         line = "rgba(255,255,255,0.30)"
-        self.setStyleSheet(f"""
+        stylesheet = f"""
             QWidget#Panel, QWidget#Content, QStackedWidget {{
                 background: transparent;
             }}
@@ -1891,7 +1891,8 @@ class Panel(QWidget):
                 padding: 12px 18px;
                 font: 500 13px {ft};
             }}
-        """)
+        """
+        self.setStyleSheet(stylesheet + "\n" + self.app.addons.theme_stylesheet())
         for w in self.findChildren(QWidget):
             w.update()
         self.update()
