@@ -965,15 +965,17 @@ class AddonsPage:
             QMessageBox.warning(
                 self.installed.window(), i18n.tr("Retirer"), str(exc)
             )
-        self.refresh_home()
-        if info is not None and (info.kind == "game" or info.tab):
-            self.ask_restart()
+        self.after_change(addon_id, info)
         self.render_installed()
         self.show_listing(self.listing)
 
-    def after_change(self, addon_id):
+    def after_change(self, addon_id, info=None):
         self.refresh_home()
-        info = self.app.addons.get(addon_id)
+        self.app.refresh_theme()
+        self.app.overlay.apply_geometry()
+        if getattr(self.app, "panel", None) is not None:
+            self.app.panel.refresh_addon_settings()
+        info = self.app.addons.get(addon_id) or info
         if info is not None and (info.kind == "game" or info.tab):
             self.ask_restart()
 

@@ -12,6 +12,9 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from types import ModuleType
 
+from PyQt6.QtCore import QRect
+from PyQt6.QtGui import QBrush
+
 from followthelyrics.addons.catalogue import INTEGRATIONS
 from followthelyrics.addons.catalogue import LOGIN_RE
 
@@ -44,6 +47,10 @@ def localized(value, lang):
             value.get(lang) or value.get("en") or next(iter(value.values()))
         )
     return ""
+
+
+SETTING_KEY = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+MAX_SETTINGS = 30
 
 
 class AddonError(ValueError):
@@ -79,6 +86,14 @@ class AddonAPI:
     @property
     def player(self):
         return getattr(self._manager, "player", None)
+
+    def get_settings(self) -> dict:
+        if self._manager is None:
+            return {}
+        return self._manager.get_settings(self.addon_id)
+
+    def get_setting(self, key: str, default=None):
+        return self.get_settings().get(key, default)
 
     def log(self, message: str) -> None:
         logger.info("Add-on %s: %s", self.addon_id, message)
@@ -155,6 +170,98 @@ class AddonManager:
             or not _localized_ok(tab.get("hint", "-"), TAB_TEXT_MAX)
         ):
             raise AddonError("Invalid add-on tab")
+        options = data.get("settings", [])
+        if not isinstance(options, list) or len(options) > MAX_SETTINGS:
+            raise AddonError("Invalid add-on settings")
+        keys = set()
+        for option in options:
+            if not isinstance(option, dict):
+                raise AddonError("Invalid add-on setting")
+            key = option.get("key")
+            kind = option.get("type")
+            if (
+                not isinstance(key, str)
+                or not SETTING_KEY.fullmatch(key)
+                or key in keys
+                or kind not in ("text", "boolean", "color")
+            ):
+                raise AddonError("Invalid add-on setting")
+            label = option.get("label")
+            if label is not None and not _localized_ok(label, 80):
+                raise AddonError("Invalid add-on setting label")
+            if option.get("page") not in (
+                None,
+                "display",
+                "style",
+                "music",
+                "games",
+                "general",
+            ):
+                raise AddonError("Invalid add-on settings page")
+            default = option.get("default", False if kind == "boolean" else "")
+            expected = bool if kind == "boolean" else str
+            if not isinstance(default, expected):
+                raise AddonError("Invalid add-on setting default")
+            if isinstance(default, str) and len(default) > 2048:
+                raise AddonError("Add-on setting default is too long")
+            if kind == "color" and (
+                not isinstance(default, str)
+                or not re.fullmatch(r"#[0-9a-fA-F]{6}", default)
+            ):
+                raise AddonError("Invalid add-on colour default")
+            keys.add(key)
+        if data.get("theme_layout", "default") not in ("default", "sidebar"):
+            raise AddonError("Unsupported theme layout")
+        theme_accent = data.get("theme_accent")
+        if theme_accent is not None and (
+            not isinstance(theme_accent, str)
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", theme_accent)
+        ):
+            raise AddonError("Invalid theme accent")
+        ui = data.get("theme_ui", {})
+        allowed_labels = {
+            "brand",
+            "subtitle",
+            "header",
+            "footer",
+            "home_label",
+            "settings_label",
+            "now_playing_label",
+            "lyrics_label",
+        }
+        if not isinstance(ui, dict) or set(ui) - (
+            allowed_labels | {"background", "aura"}
+        ):
+            raise AddonError("Invalid theme UI metadata")
+        for key in allowed_labels:
+            value = ui.get(key)
+            if value is not None and (
+                not isinstance(value, str) or len(value) > 160
+            ):
+                raise AddonError("Invalid theme UI label")
+        background = ui.get("background")
+        if background is not None and (
+            not isinstance(background, str)
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", background)
+        ):
+            raise AddonError("Invalid theme background")
+        aura = ui.get("aura")
+        if aura is not None and (
+            not isinstance(aura, list)
+            or len(aura) != 3
+            or any(
+                not isinstance(color, str)
+                or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+                for color in aura
+            )
+        ):
+            raise AddonError("Invalid theme aura")
+        skin = data.get("theme_qss")
+        if skin is not None and (
+            not isinstance(skin, str)
+            or not re.fullmatch(r"[a-zA-Z0-9_-]+\.qss", skin)
+        ):
+            raise AddonError("Invalid theme stylesheet filename")
         author = data.get("author", "")
         if not isinstance(author, str) or (
             author and not re.fullmatch(LOGIN_RE, author)
@@ -170,6 +277,61 @@ class AddonManager:
             return self._manifest(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError) as exc:
             raise AddonError(f"Cannot read add-on {addon_id}: {exc}") from exc
+
+    def setting_definitions(self, addon_id: str) -> list[dict]:
+        return list(self._installed_manifest(addon_id).get("settings", []))
+
+    def get_settings(self, addon_id: str) -> dict:
+        definitions = self.setting_definitions(addon_id)
+        saved = self.state.get(addon_id, {}).get("settings", {})
+        if not isinstance(saved, dict):
+            saved = {}
+        values = {}
+        for item in definitions:
+            kind = item["type"]
+            default = item.get("default", False if kind == "boolean" else "")
+            value = saved.get(item["key"], default)
+            expected = bool if kind == "boolean" else str
+            values[item["key"]] = (
+                value if isinstance(value, expected) else default
+            )
+        return values
+
+    def set_settings(self, addon_id: str, changes: dict) -> None:
+        if not isinstance(changes, dict):
+            raise AddonError("Invalid add-on settings")
+        definitions = {
+            item["key"]: item for item in self.setting_definitions(addon_id)
+        }
+        for key, value in changes.items():
+            item = definitions.get(key)
+            if item is None:
+                raise AddonError(f"Unknown add-on setting: {key}")
+            expected = bool if item["type"] == "boolean" else str
+            if not isinstance(value, expected):
+                raise AddonError(f"Invalid value for {key}")
+            if isinstance(value, str) and len(value) > 2048:
+                raise AddonError(f"Setting too long: {key}")
+            if item["type"] == "color" and (
+                not isinstance(value, str)
+                or not re.fullmatch(r"#[0-9a-fA-F]{6}", value)
+            ):
+                raise AddonError(f"Invalid colour: {key}")
+        values = self.get_settings(addon_id)
+        values.update(changes)
+        state = self.state.setdefault(addon_id, {})
+        state["settings"] = values
+        self._write_state()
+        module = self.modules.get(addon_id)
+        callback = (
+            getattr(module, "on_settings_changed", None) if module else None
+        )
+        if callable(callback):
+            try:
+                callback(dict(values))
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception("Add-on %s failed updating settings", addon_id)
 
     def _kind(self, addon_id: str) -> str:
         return self._installed_manifest(addon_id).get("type", "ftl")
@@ -409,6 +571,204 @@ class AddonManager:
             raise AddonError("Invalid add-on ID")
         self.state[f"external:{addon_id}"] = {"downloaded": version}
         self._write_state()
+
+    def screen_choices(self, choices: dict, screens: list) -> dict:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_screen_choices", None)
+            if callable(callback):
+                try:
+                    callback(choices, screens)
+                except Exception as exc:
+                    self.errors[addon_id] = str(exc)
+                    logger.exception(
+                        "Add-on %s failed loading screen choices", addon_id
+                    )
+        return choices
+
+    def screen_layout(self, screens: list, selection: str):
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_screen_layout", None)
+            if not callable(callback):
+                continue
+            try:
+                result = callback(screens, selection)
+                if result is None:
+                    continue
+                bounds, areas = result
+                if (
+                    not isinstance(bounds, QRect)
+                    or bounds.isEmpty()
+                    or not isinstance(areas, list)
+                    or len(areas) != len(screens)
+                ):
+                    raise ValueError("Invalid screen layout")
+                return bounds, areas
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception(
+                    "Add-on %s failed setting screen layout", addon_id
+                )
+        return None
+
+    def theme_ui(self) -> dict:
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                if manifest.get("theme_layout") == "sidebar":
+                    return dict(manifest.get("theme_ui", {}))
+            except AddonError:
+                logger.exception("Could not read UI metadata for %s", addon_id)
+        return {}
+
+    def theme_layout(self) -> str:
+        for addon_id in list(self.modules):
+            try:
+                layout = self._installed_manifest(addon_id).get("theme_layout")
+                if layout == "sidebar":
+                    return "sidebar"
+            except AddonError:
+                logger.exception("Could not read layout for %s", addon_id)
+        return "default"
+
+    def theme_accent(self) -> str | None:
+        for addon_id in list(self.modules):
+            try:
+                accent = self._installed_manifest(addon_id).get("theme_accent")
+                if isinstance(accent, str):
+                    return accent
+            except AddonError:
+                logger.exception("Could not read accent for %s", addon_id)
+        return None
+
+    def theme_stylesheet(self) -> str:
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                filename = manifest.get("theme_qss")
+                if not filename:
+                    continue
+                path = self.root / addon_id / filename
+                if path.is_symlink() or not path.is_file():
+                    continue
+                if path.stat().st_size > 64 * 1024:
+                    raise AddonError("Theme stylesheet exceeds 64 KiB")
+                return path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError, AddonError):
+                logger.exception(
+                    "Could not load theme stylesheet for %s", addon_id
+                )
+        return ""
+
+    def theme_icon_path(self) -> Path | None:
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                icon = manifest.get("theme_icon")
+                if not isinstance(icon, str):
+                    continue
+                if not re.fullmatch(r"[a-zA-Z0-9_-]+\.png", icon):
+                    continue
+                path = self.root / addon_id / icon
+                if path.is_file() and not path.is_symlink():
+                    return path
+            except (OSError, AddonError):
+                continue
+        return None
+
+    def theme_startup_animation(self) -> bool:
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                if manifest.get("theme_icon"):
+                    return bool(
+                        self.get_settings(addon_id).get(
+                            "startup_animation", True
+                        )
+                    )
+            except AddonError:
+                logger.exception("Could not read theme of %s", addon_id)
+        return False
+
+    def prepare_lyrics(self, lines) -> None:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_prepare_lyrics", None)
+            if callable(callback):
+                try:
+                    callback(lines)
+                except Exception as exc:
+                    self.errors[addon_id] = str(exc)
+                    logger.exception(
+                        "Add-on %s failed preparing lyrics", addon_id
+                    )
+
+    def _stop_failed_render(self, addon_id: str, exc: Exception) -> None:
+        try:
+            self.disable(addon_id)
+        except Exception:
+            logger.exception("Could not disable failed add-on %s", addon_id)
+        self.errors[addon_id] = str(exc)
+
+    def text_style(self, brush, glow):
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_text_style", None)
+            if not callable(callback):
+                continue
+            try:
+                result = callback(brush, glow)
+                if result is None:
+                    continue
+                new_brush, new_glow = result
+                if (
+                    not isinstance(new_brush, QBrush)
+                    or not isinstance(new_glow, (int, float))
+                    or not 0 <= new_glow <= 20
+                ):
+                    raise ValueError("Invalid text style")
+                brush, glow = new_brush, float(new_glow)
+            except Exception as exc:
+                logger.exception("Add-on %s failed styling text", addon_id)
+                self._stop_failed_render(addon_id, exc)
+        return brush, glow
+
+    def render_text_effects(self, painter, path) -> None:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_text_effects", None)
+            if callable(callback):
+                painter.save()
+                try:
+                    callback(painter, path)
+                except Exception as exc:
+                    logger.exception(
+                        "Add-on %s failed rendering text", addon_id
+                    )
+                    self._stop_failed_render(addon_id, exc)
+                finally:
+                    painter.restore()
+
+    def hud_active(self, context: dict) -> bool:
+        active = False
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_hud_active", None)
+            if callable(callback):
+                try:
+                    active = bool(callback(context)) or active
+                except Exception as exc:
+                    logger.exception("Add-on %s failed checking HUD", addon_id)
+                    self._stop_failed_render(addon_id, exc)
+        return active
+
+    def render_hud(self, painter, context: dict) -> None:
+        for addon_id, module in list(self.modules.items()):
+            callback = getattr(module, "on_render_hud", None)
+            if callable(callback):
+                painter.save()
+                try:
+                    callback(painter, context)
+                except Exception as exc:
+                    logger.exception("Add-on %s failed rendering HUD", addon_id)
+                    self._stop_failed_render(addon_id, exc)
+                finally:
+                    painter.restore()
 
     def emit(self, callback_name: str, *args) -> None:
         if callback_name not in EVENTS:

@@ -2810,4 +2810,11 @@ TEXTS: dict[str, tuple[str, str, str, str, str]] = {
         "Последние теги",
         "最近のタグ",
     ),
+    "Paroles en direct": (
+        "Live lyrics",
+        "Letra en directo",
+        "实时歌词",
+        "Текст в реальном времени",
+        "ライブ歌詞",
+    ),
 }

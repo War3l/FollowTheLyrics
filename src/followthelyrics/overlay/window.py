@@ -122,6 +122,8 @@ class Overlay(QWidget):
         self._card_rect = None
         self._scratch = None
         self.windowing = windowing
+        self.addon_manager = None
+        self.screen_areas = []
         self._fg_hook = None
         self._zones_key: tuple[Any, ...] = ()
         self._hero_cache = {}
@@ -140,6 +142,9 @@ class Overlay(QWidget):
         self.top_timer.start(500)
 
     def apply_geometry(self):
+        self.screen_areas = []
+        if self.apply_addon_layout():
+            return
         screen = self.target_screen()
         if screen is None:
             return
@@ -148,6 +153,26 @@ class Overlay(QWidget):
             self.place_window()
         self.update_zones()
         self.reset_layout()
+
+    def apply_addon_layout(self):
+        wanted = self.cfg.get("screen") or ""
+        found = QGuiApplication.screens()
+        if (
+            self.addon_manager is None
+            or not wanted
+            or wanted in screens.keys(found)
+        ):
+            return False
+        layout = self.addon_manager.screen_layout(found, wanted)
+        if layout is None:
+            return False
+        bounds, self.screen_areas = layout
+        self.setGeometry(bounds)
+        if self.isVisible():
+            self.place_window()
+        self.update_zones()
+        self.reset_layout()
+        return True
 
     def chosen_screen(self):
         return screens.pick(
@@ -202,7 +227,9 @@ class Overlay(QWidget):
         width, height = self.width(), self.height()
         self.zones = []
         wanted = (
-            [] if self.elsewhere else self.profile.get("zones_interdites", [])
+            []
+            if self.elsewhere or self.screen_areas
+            else self.profile.get("zones_interdites", [])
         )
         for z in wanted:
             with contextlib.suppress(KeyError, TypeError, ValueError):
@@ -304,6 +331,8 @@ class Overlay(QWidget):
                 lines = [model.Line(0.0, ""), *list(lines)]
             analysis.compute_word_meta(lines)
             analysis.mark_chorus(lines)
+            if self.addon_manager is not None:
+                self.addon_manager.prepare_lyrics(lines)
             if self.track is not None:
                 parsing.mark_title_lines(
                     lines, self.track.title, self.track.artist
@@ -955,9 +984,18 @@ class Overlay(QWidget):
                 )
             if now < self.zones_until:
                 region = QRegion(self.rect())
+        hud_animating = (
+            self.addon_manager is not None
+            and self.alpha > 0.003
+            and self.addon_manager.hud_active(self.hud_context(now, pos_now))
+        )
+        if hud_animating:
+            region = region.united(QRegion(self.rect()))
         dirty = region.united(self.last_region)
-        animating = abs(target - self.alpha) > 0.002 or self.is_animating(
-            now, pos_now
+        animating = (
+            abs(target - self.alpha) > 0.002
+            or self.is_animating(now, pos_now)
+            or hud_animating
         )
         if not dirty.isEmpty() and (
             animating
@@ -983,6 +1021,29 @@ class Overlay(QWidget):
         if self.cur:
             out.append(self.cur)
         return out
+
+    def hud_context(self, now=None, pos=None):
+        now = self.clock() if now is None else now
+        pos = self.position() if pos is None else pos
+        idx = self.current_index(pos) if self.lines else -1
+        line = self.lines[idx] if 0 <= idx < len(self.lines) else None
+        following = (
+            self.lines[idx + 1].time if idx + 1 < len(self.lines) else None
+        )
+        return {
+            "ready": self.state == "ok",
+            "playing": self.playing,
+            "position": pos,
+            "duration": float(self.track.duration or 0) if self.track else 0,
+            "line_text": line.text if line else "",
+            "line_end": self.sung_end(idx) if line else pos,
+            "next_time": following,
+            "pulse": self.beat_pulse(),
+            "now": now,
+            "bounds": QRectF(self.rect()),
+            "accent": QColor(self.accent[0]),
+            "alpha": self.alpha,
+        }
 
     def paintEvent(self, ev):
         if self.alpha < 0.003:
@@ -1030,6 +1091,8 @@ class Overlay(QWidget):
 
         self.draw_particles(p)
         self.draw_card(p)
+        if self.addon_manager is not None:
+            self.addon_manager.render_hud(p, self.hud_context(now, pos))
         p.end()
 
     def sung_end(self, idx):
@@ -1270,6 +1333,8 @@ class Overlay(QWidget):
     def draw_text_fx(
         self, p, text, font, x, base_y, brush, glow=1.0, shadow=1.0, path=None
     ):
+        if self.addon_manager is not None:
+            brush, glow = self.addon_manager.text_style(brush, glow)
         px = min(font.pixelSize(), 110)
         white = self.cfg.get("color") == "white"
         if shadow > 0:
@@ -1315,6 +1380,8 @@ class Overlay(QWidget):
             )
         if path is None:
             path = self.text_path(text, font).translated(x, base_y)
+        if self.addon_manager is not None:
+            self.addon_manager.render_text_effects(p, path)
         p.fillPath(path, brush)
 
     def text_path(self, text, font):

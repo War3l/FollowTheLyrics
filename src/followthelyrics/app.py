@@ -4,6 +4,7 @@ import os
 import sys
 import time
 
+from PyQt6.QtCore import QPropertyAnimation
 from PyQt6.QtCore import Qt
 from PyQt6.QtCore import QTimer
 from PyQt6.QtCore import QUrl
@@ -14,6 +15,7 @@ from PyQt6.QtNetwork import QLocalServer
 from PyQt6.QtNetwork import QLocalSocket
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtWidgets import QMenu
+from PyQt6.QtWidgets import QSplashScreen
 from PyQt6.QtWidgets import QSystemTrayIcon
 
 from followthelyrics import desktop as platform_desktop
@@ -74,6 +76,10 @@ class App:
         self.player = remote.PlayerControl(self.desktop.remote)
         self.addons = AddonManager(settings.DATA_DIR, version.current())
         self.addons.player = self.player
+        self.overlay.addon_manager = self.addons
+        self.overlay.apply_geometry()
+        self.refresh_theme()
+        self.show_theme_splash()
         self.addon_track = None
         cyber_files = self.addons.integration_dir("cyberpunk-2077")
         if cyber_mod.enabled() or cyber_files is not None:
@@ -175,6 +181,41 @@ class App:
             self.show_welcome()
         elif not minimized:
             self.show_panel()
+
+    def refresh_theme(self):
+        widgets.set_theme_icon(
+            self.addons.theme_icon_path(),
+            self.addons.theme_startup_animation(),
+        )
+        icon = widgets.make_icon()
+        self.app.setWindowIcon(icon)
+        if hasattr(self, "panel"):
+            self.panel.setWindowIcon(icon)
+            self.panel.refresh_brand_logo()
+            self.panel.refresh_theme_layout()
+            self.panel.apply_style(widgets.UI["accent"])
+        if hasattr(self, "tray"):
+            self.tray.setIcon(icon)
+        popup = getattr(self, "welcome", None)
+        if popup is not None:
+            popup.setWindowIcon(icon)
+
+    def show_theme_splash(self):
+        if not widgets.theme_animation_enabled():
+            return
+        self.theme_splash = QSplashScreen(widgets.icon_pixmap(256))
+        self.theme_splash.setWindowOpacity(0.0)
+        self.theme_splash.show()
+        self.theme_splash_anim = QPropertyAnimation(
+            self.theme_splash, b"windowOpacity", self.theme_splash
+        )
+        self.theme_splash_anim.setDuration(1450)
+        self.theme_splash_anim.setKeyValueAt(0.0, 0.0)
+        self.theme_splash_anim.setKeyValueAt(0.3, 1.0)
+        self.theme_splash_anim.setKeyValueAt(0.7, 1.0)
+        self.theme_splash_anim.setKeyValueAt(1.0, 0.0)
+        self.theme_splash_anim.finished.connect(self.theme_splash.close)
+        self.theme_splash_anim.start()
 
     def setup_updates(self, updated):
         self.update_info = None

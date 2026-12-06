@@ -14,11 +14,13 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtGui import QFontMetricsF
 from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QIcon
 from PyQt6.QtGui import QPainter
 from PyQt6.QtGui import QPen
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtGui import QRadialGradient
 from PyQt6.QtWidgets import QButtonGroup
+from PyQt6.QtWidgets import QColorDialog
 from PyQt6.QtWidgets import QFrame
 from PyQt6.QtWidgets import QGraphicsDropShadowEffect
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
@@ -28,6 +30,7 @@ from PyQt6.QtWidgets import QLabel
 from PyQt6.QtWidgets import QLineEdit
 from PyQt6.QtWidgets import QListWidget
 from PyQt6.QtWidgets import QListWidgetItem
+from PyQt6.QtWidgets import QMessageBox
 from PyQt6.QtWidgets import QPushButton
 from PyQt6.QtWidgets import QScrollArea
 from PyQt6.QtWidgets import QSlider
@@ -37,6 +40,7 @@ from PyQt6.QtWidgets import QWidget
 
 from followthelyrics import i18n
 from followthelyrics import version
+from followthelyrics.addons.manager import localized
 from followthelyrics.config import settings
 from followthelyrics.desktop import ports
 from followthelyrics.overlay import screens
@@ -322,10 +326,24 @@ class Panel(QWidget):
         self.page_list = list(PAGES) + self.sub_list[1:]
         self.current = "home"
         self.last_sub = "addons"
-        main = QVBoxLayout(self)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.theme_sidebar = self.build_theme_sidebar()
+        outer.addWidget(self.theme_sidebar)
+        self.main_content = QWidget(self)
+        outer.addWidget(self.main_content, 1)
+        main = QVBoxLayout(self.main_content)
         main.setContentsMargins(36, 20, 22, 0)
         main.setSpacing(18)
         main.addWidget(self.build_topbar())
+        self.theme_header = QLabel("FollowTheLyrics")
+        self.theme_header.setProperty("themeHeader", True)
+        main.addWidget(self.theme_header)
+        self.theme_header_rule = QFrame()
+        self.theme_header_rule.setProperty("themeRule", True)
+        self.theme_header_rule.setFixedHeight(1)
+        main.addWidget(self.theme_header_rule)
         self.subnav = widgets.TopNav(
             [
                 (k, i18n.tr(label), icon)
@@ -391,11 +409,14 @@ class Panel(QWidget):
             self.pages[key] = self.make_page(builder())
             self.stack.addWidget(self.pages[key])
         main.addWidget(self.stack, 1)
+        self._addon_cards = []
+        self.refresh_addon_settings()
 
         self._fade_fx = None
         self._fade_anim = widgets.make_anim(self, self._fade_step, 240)
         self._fade_anim.finished.connect(self._fade_done)
         self._building = False
+        self.refresh_theme_layout()
         self.apply_style(widgets.DEFAULT_ACCENT)
         self.go("home", animate=False)
         self.sync_from_cfg()
@@ -408,20 +429,125 @@ class Panel(QWidget):
         self.anim_timer.start(33)
         self.refresh()
 
+    def build_theme_sidebar(self):
+        sidebar = QFrame(self)
+        sidebar.setObjectName("ThemeSidebar")
+        sidebar.setFixedWidth(230)
+        lay = QVBoxLayout(sidebar)
+        lay.setContentsMargins(14, 24, 14, 22)
+        lay.setSpacing(7)
+        brand = QLabel("FollowTheLyrics")
+        self.theme_brand = brand
+        brand.setProperty("themeBrand", True)
+        lay.addWidget(brand)
+        edition = QLabel("")
+        self.theme_subtitle = edition
+        edition.setProperty("themeEdition", True)
+        lay.addWidget(edition)
+        lay.addSpacing(25)
+        self.theme_sidebar_buttons = {}
+        for key, raw_label, icon_name, _title, _hint in PAGES:
+            control = QPushButton(i18n.tr(raw_label))
+            pic = QPixmap(24, 24)
+            pic.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(pic)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            widgets.draw_icon(
+                painter, icon_name, QRectF(2, 2, 20, 20), "#cfcfd6"
+            )
+            painter.end()
+            control.setIcon(QIcon(pic))
+            control.setIconSize(QSize(20, 20))
+            control.setProperty("themeNav", True)
+            control.setProperty("active", False)
+            control.setCursor(Qt.CursorShape.PointingHandCursor)
+            control.clicked.connect(
+                lambda _checked=False, target=key: self.nav.select(target)
+            )
+            lay.addWidget(control)
+            self.theme_sidebar_buttons[key] = control
+        lay.addStretch(1)
+        footer = QLabel(f"FollowTheLyrics  •  v{version.current()}")
+        self.theme_footer = footer
+        footer.setProperty("themeFooter", True)
+        lay.addWidget(footer)
+        sidebar.hide()
+        return sidebar
+
+    def refresh_theme_layout(self):
+        sidebar = self.app.addons.theme_layout() == "sidebar"
+        self.theme_sidebar.setVisible(sidebar)
+        ui = self.app.addons.theme_ui()
+        self.theme_brand.setText(ui.get("brand", "FollowTheLyrics"))
+        self.theme_subtitle.setText(ui.get("subtitle", ""))
+        self.theme_subtitle.setVisible(sidebar and bool(ui.get("subtitle")))
+        self.theme_header.setText(
+            ui.get("header", ui.get("brand", "FollowTheLyrics"))
+        )
+        self.theme_footer.setText(
+            ui.get("footer", f"FollowTheLyrics  •  v{version.current()}")
+        )
+        self.theme_song_label.setText(
+            ui.get("now_playing_label", i18n.tr("En cours"))
+        )
+        self.theme_lyric_label.setText(
+            ui.get("lyrics_label", i18n.tr("Paroles en direct"))
+        )
+        self.theme_sidebar_buttons["home"].setText(
+            ui.get("home_label", i18n.tr("Accueil"))
+        )
+        self.theme_sidebar_buttons["general"].setText(
+            ui.get("settings_label", i18n.tr("Général"))
+        )
+        self.theme_song_label.setVisible(sidebar)
+        self.theme_lyric_label.setVisible(sidebar)
+        track_margin = 18 if sidebar else 0
+        track_layout = self.theme_track_frame.layout()
+        lyrics_layout = self.theme_lyrics_frame.layout()
+        if track_layout is not None:
+            track_layout.setContentsMargins(
+                track_margin, track_margin, track_margin, track_margin
+            )
+        if lyrics_layout is not None:
+            lyrics_layout.setContentsMargins(
+                track_margin,
+                12 if sidebar else 0,
+                track_margin,
+                12 if sidebar else 0,
+            )
+        self.nav.setVisible(not sidebar)
+        self.brand_logo.setVisible(not sidebar)
+        self.theme_header.setVisible(sidebar)
+        self.theme_header_rule.setVisible(sidebar)
+        margins = (24, 18, 24, 8) if sidebar else (36, 20, 22, 0)
+        content_layout = self.main_content.layout()
+        if content_layout is not None:
+            content_layout.setContentsMargins(*margins)
+        self._refresh_sidebar_selection()
+
+    def _refresh_sidebar_selection(self):
+        for key, control in self.theme_sidebar_buttons.items():
+            active = key == self.current
+            if control.property("active") != active:
+                control.setProperty("active", active)
+                style = control.style()
+                if style is not None:
+                    style.unpolish(control)
+                    style.polish(control)
+
+    def refresh_brand_logo(self):
+        image = widgets.icon_pixmap(184)
+        image.setDevicePixelRatio(4.0)
+        self.brand_logo.setPixmap(image)
+
     def build_topbar(self):
         bar = QWidget()
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(0, 0, 14, 0)
         lay.setSpacing(12)
-        mark = QPixmap(92, 92)
-        mark.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(mark)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        widgets.draw_logo_glow(painter, QRectF(14, 14, 64, 64))
-        painter.end()
-        mark.setDevicePixelRatio(2.0)
         logo = QLabel()
-        logo.setPixmap(mark)
+        self.brand_logo = logo
+        self.refresh_brand_logo()
         logo.setFixedSize(46, 46)
         logo.setToolTip(f"{settings.SHOWN_NAME} {version.current()}")
         lay.addWidget(logo)
@@ -471,6 +597,92 @@ class Panel(QWidget):
         scroll.setWidget(content)
         return scroll
 
+    def refresh_addon_settings(self):
+        if getattr(self, "screen_box", None) is not None:
+            self.refresh_screens()
+        for card in self._addon_cards:
+            card.setParent(None)
+            card.deleteLater()
+        self._addon_cards.clear()
+        for info in self.app.addons.list_addons():
+            if info.kind != "ftl" or not info.enabled:
+                continue
+            definitions = self.app.addons.setting_definitions(info.id)
+            values = self.app.addons.get_settings(info.id)
+            pages = {}
+            for item in definitions:
+                page = item.get("page") or "general"
+                if page not in self.pages:
+                    continue
+                if page not in pages:
+                    card = Card(info.name)
+                    pages[page] = card
+                    content = self.pages[page].widget()
+                    if content is None:
+                        continue
+                    layout = content.layout()
+                    if layout is None:
+                        continue
+                    layout.insertWidget(layout.count() - 1, card)
+                    self._addon_cards.append(card)
+                key = item["key"]
+                if item["type"] == "boolean":
+                    toggle = widgets.Toggle()
+                    toggle.setChecked(bool(values[key]))
+                    toggle.toggled.connect(
+                        lambda value, addon=info.id, setting=key: (
+                            self.save_addon_setting(addon, setting, value)
+                        )
+                    )
+                    pages[page].add_row(
+                        localized(item.get("label"), i18n.language()) or key,
+                        toggle,
+                    )
+                elif item["type"] == "color":
+                    picker = QPushButton(str(values[key]).upper())
+                    picker.setCursor(Qt.CursorShape.PointingHandCursor)
+                    picker.setStyleSheet("color: " + str(values[key]) + ";")
+                    picker.clicked.connect(
+                        lambda _=False, control=picker, addon=info.id, setting=key: (
+                            self.pick_addon_color(control, addon, setting)
+                        )
+                    )
+                    pages[page].add_row(
+                        localized(item.get("label"), i18n.language()) or key,
+                        picker,
+                    )
+                else:
+                    text_field = QLineEdit(str(values[key]))
+                    text_field.setMaxLength(2048)
+                    text_field.editingFinished.connect(
+                        lambda field=text_field, addon=info.id, setting=key: (
+                            self.save_addon_setting(
+                                addon, setting, field.text()
+                            )
+                        )
+                    )
+                    pages[page].add_row(
+                        localized(item.get("label"), i18n.language()) or key,
+                        text_field,
+                    )
+
+    def pick_addon_color(self, control, addon_id, key):
+        current = QColor(self.app.addons.get_settings(addon_id).get(key))
+        selected = QColorDialog.getColor(current, self)
+        if not selected.isValid():
+            return
+        value = selected.name()
+        self.save_addon_setting(addon_id, key, value)
+        control.setText(value.upper())
+        control.setStyleSheet("color: " + value + ";")
+
+    def save_addon_setting(self, addon_id, key, value):
+        try:
+            self.app.addons.set_settings(addon_id, {key: value})
+        except Exception as exc:
+            logger.exception("Could not save add-on setting")
+            QMessageBox.warning(self, i18n.tr("Add-ons"), str(exc))
+
     def go_main(self, key):
         self.go(self.last_sub if key == "addons" else key)
 
@@ -480,6 +692,7 @@ class Panel(QWidget):
             self.addons.shown()
         grouped = key in [p[0] for p in self.sub_list]
         self.current = key
+        self._refresh_sidebar_selection()
         if grouped:
             self.last_sub = key
             self.subnav.select(key, emit=False)
@@ -648,6 +861,10 @@ class Panel(QWidget):
 
     def build_home(self):
         hero = Card()
+        hero.setObjectName("ThemeNowPlaying")
+        self.theme_song_label = QLabel(i18n.tr("En cours"))
+        self.theme_song_label.setProperty("themeSongLabel", True)
+        hero.add(self.theme_song_label)
         hero.lay.setSpacing(16)
         top = QHBoxLayout()
         top.setSpacing(22)
@@ -680,20 +897,32 @@ class Panel(QWidget):
         self.progress = widgets.ProgressView()
         box.addWidget(self.progress)
         top.addLayout(box, 1)
-        hero.lay.addLayout(top)
+        self.theme_track_frame = QFrame()
+        self.theme_track_frame.setObjectName("ThemeTrackFrame")
+        self.theme_track_frame.setLayout(top)
+        hero.add(self.theme_track_frame)
         sep = QFrame()
         sep.setFixedHeight(1)
         sep.setProperty("role", "sep")
         hero.add(sep)
+        self.theme_lyric_label = QLabel(i18n.tr("Paroles en direct"))
+        self.theme_lyric_label.setProperty("themeSongLabel", True)
+        hero.add(self.theme_lyric_label)
         self.lyric = QLabel()
         self.lyric.setProperty("role", "lyric")
         self.lyric.setWordWrap(True)
         self.lyric.setMinimumHeight(34)
-        hero.add(self.lyric)
         self.lyric_tr = QLabel()
         self.lyric_tr.setProperty("role", "hint")
         self.lyric_tr.setWordWrap(True)
-        hero.add(self.lyric_tr)
+        self.theme_lyrics_frame = QFrame()
+        self.theme_lyrics_frame.setObjectName("ThemeLyricsFrame")
+        lyrics_layout = QVBoxLayout(self.theme_lyrics_frame)
+        lyrics_layout.setContentsMargins(0, 0, 0, 0)
+        lyrics_layout.setSpacing(6)
+        lyrics_layout.addWidget(self.lyric)
+        lyrics_layout.addWidget(self.lyric_tr)
+        hero.add(self.theme_lyrics_frame)
 
         self.fs_warn = QLabel()
         self.fs_warn.setProperty("role", "warn")
@@ -715,6 +944,7 @@ class Panel(QWidget):
         )
 
         demo = Card()
+        demo.setObjectName("ThemeQuickSettings")
         self.quick_mode = widgets.Segmented(
             {k: i18n.tr(title) for k, (title, _d) in settings.MODES.items()}
         )
@@ -1431,14 +1661,12 @@ class Panel(QWidget):
 
     def refresh_screens(self):
         found = QGuiApplication.screens()
-        options = screens.choices(found)
+        options = self.app.addons.screen_choices(screens.choices(found), found)
         if self.screen_pick is not None:
             self.screen_pick.setParent(None)
             self.screen_pick.deleteLater()
         self.screen_pick = widgets.Segmented(options)
-        self.screen_pick.set_value(
-            screens.key_of(found, self.app.overlay.chosen_screen())
-        )
+        self.screen_pick.set_value(self.screen_key(options))
         self.screen_pick.changed.connect(lambda k: self.set("screen", k))
         box = self.screen_box.layout()
         if box is not None:
@@ -1447,6 +1675,17 @@ class Panel(QWidget):
         self.screen_row.setVisible(many)
         if self.screen_sep is not None:
             self.screen_sep.setVisible(many)
+
+    def screen_key(self, options=None):
+        wanted = self.app.cfg.get("screen") or ""
+        found = QGuiApplication.screens()
+        if (
+            wanted
+            and wanted not in screens.keys(found)
+            and (options is None or wanted in options)
+        ):
+            return wanted
+        return screens.key_of(found, self.app.overlay.chosen_screen())
 
     def set(self, key, value):
         if self._building:
@@ -1477,12 +1716,7 @@ class Panel(QWidget):
             self.size_slider.setValue(round(cfg["scale"] * 100))
             self.size_lbl.setText(f"{self.size_slider.value()} %")
             if self.screen_pick is not None:
-                self.screen_pick.set_value(
-                    screens.key_of(
-                        QGuiApplication.screens(),
-                        self.app.overlay.chosen_screen(),
-                    )
-                )
+                self.screen_pick.set_value(self.screen_key())
             for k, t in self.opt.items():
                 t.setChecked(bool(cfg.get(k, True)))
             self.demo.setChecked(self.app.demo)
@@ -1633,17 +1867,23 @@ class Panel(QWidget):
 
     def apply_style(self, accent: QColor):
         self._accent_name = accent.name()
-        widgets.UI["accent"] = QColor(accent)
-        widgets.UI["ink"] = widgets.ink_for(accent)
-        a = accent.name()
-        r, g, b = accent.red(), accent.green(), accent.blue()
+        theme_accent = self.app.addons.theme_accent()
+        paint_accent = QColor(theme_accent) if theme_accent else QColor(accent)
+        widgets.UI["accent"] = paint_accent
+        widgets.UI["ink"] = widgets.ink_for(paint_accent)
+        a = paint_accent.name()
+        r, g, b = (
+            paint_accent.red(),
+            paint_accent.green(),
+            paint_accent.blue(),
+        )
         ink = widgets.UI["ink"].name()
         text, dim = widgets.TEXT, widgets.DIM
         ft = fd = f'"{widgets.font_family()}"'
         self._title_glow.setColor(widgets.alpha(accent, 150))
         edge = "rgba(255,255,255,0.15)"
         line = "rgba(255,255,255,0.30)"
-        self.setStyleSheet(f"""
+        stylesheet = f"""
             QWidget#Panel, QWidget#Content, QStackedWidget {{
                 background: transparent;
             }}
@@ -1891,7 +2131,10 @@ class Panel(QWidget):
                 padding: 12px 18px;
                 font: 500 13px {ft};
             }}
-        """)
+        """
+        self.setStyleSheet(
+            stylesheet + "\n" + self.app.addons.theme_stylesheet()
+        )
         for w in self.findChildren(QWidget):
             w.update()
         self.update()
@@ -1900,7 +2143,10 @@ class Panel(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         glass = self.glass_on()
-        base = QColor(6, 6, 8, 150 if glass else 255)
+        ui = self.app.addons.theme_ui()
+        bg = ui.get("background")
+        base = QColor(bg) if bg else QColor(6, 6, 8)
+        base.setAlpha(150 if glass else 255)
         if self._can_glass:
             p.setCompositionMode(
                 QPainter.CompositionMode.CompositionMode_Source
@@ -1910,15 +2156,17 @@ class Panel(QWidget):
                 QPainter.CompositionMode.CompositionMode_SourceOver
             )
         else:
-            p.fillRect(self.rect(), QColor(widgets.BG))
+            p.fillRect(self.rect(), QColor(bg) if bg else QColor(widgets.BG))
         w, h = self.width(), self.height()
+        aura_colors = ui.get("aura")
+        aura = [QColor(c) for c in aura_colors] if aura_colors else self._aura
         for (cx, cy, radius, strength), col in zip(
             (
                 (0.04, -0.05, 0.72, 120),
                 (1.02, 0.18, 0.62, 92),
                 (0.55, 1.12, 0.70, 84),
             ),
-            self._aura,
+            aura,
             strict=False,
         ):
             glow = QRadialGradient(QPointF(w * cx, h * cy), w * radius)
