@@ -1,6 +1,8 @@
 import logging
 from types import SimpleNamespace
 
+from PyQt6.QtCore import QEvent
+from PyQt6.QtCore import QPoint
 from PyQt6.QtCore import QPointF
 from PyQt6.QtCore import QRectF
 from PyQt6.QtCore import QSize
@@ -9,6 +11,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QBrush
 from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QCursor
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtGui import QFont
 from PyQt6.QtGui import QFontDatabase
@@ -292,6 +295,9 @@ def hbox(*widgets, spacing=10, stretch=True):
     return w
 
 
+FRAME_EDGE = 6
+
+
 class Panel(QWidget):
     def __init__(self, app):
         super().__init__()
@@ -299,12 +305,15 @@ class Panel(QWidget):
         self.setObjectName("Panel")
         self.setWindowTitle(settings.SHOWN_NAME)
         self.setWindowIcon(widgets.make_icon())
-        self.resize(1160, 770)
-        self.setMinimumSize(1020, 660)
+        self.resize(1260, 780)
+        self.setMinimumSize(1140, 660)
         self._accent_name = None
         self._cover_src = None
         self._windowing = app.desktop.windowing
         self._can_glass = self._windowing.supports_backdrop()
+        self._own_frame = self._windowing.custom_frame()
+        if self._own_frame:
+            self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self._glass_ok = False
         if self._can_glass:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -536,8 +545,17 @@ class Panel(QWidget):
                     style.polish(control)
 
     def refresh_brand_logo(self):
-        image = widgets.icon_pixmap(184)
-        image.setDevicePixelRatio(4.0)
+        if widgets.theme_icon_active():
+            image = widgets.icon_pixmap(184)
+            image.setDevicePixelRatio(4.0)
+        else:
+            image = QPixmap(92, 92)
+            image.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(image)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            widgets.draw_logo_glow(painter, QRectF(14, 14, 64, 64))
+            painter.end()
+            image.setDevicePixelRatio(2.0)
         self.brand_logo.setPixmap(image)
 
     def build_topbar(self):
@@ -567,7 +585,74 @@ class Panel(QWidget):
         self.master = widgets.Toggle()
         self.master.toggled.connect(self.on_master)
         lay.addWidget(self.master)
+        self.topbar = bar
+        self.window_buttons = {}
+        if self._own_frame:
+            lay.addSpacing(6)
+            for kind, action in (
+                ("min", self.showMinimized),
+                ("max", self.toggle_maximized),
+                ("close", self.close),
+            ):
+                b = widgets.WindowButton(kind)
+                b.clicked.connect(action)
+                lay.addSpacing(-6)
+                lay.addWidget(b)
+                self.window_buttons[kind] = b
         return bar
+
+    def toggle_maximized(self):
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.WindowStateChange:
+            b = (
+                self.window_buttons.get("max")
+                if hasattr(self, "window_buttons")
+                else None
+            )
+            if b is not None:
+                b.set_kind("restore" if self.isMaximized() else "max")
+
+    def frame_hit(self):
+        pos = self.mapFromGlobal(QCursor.pos())
+        x, y, w, h = pos.x(), pos.y(), self.width(), self.height()
+        if not self.isMaximized():
+            edge = FRAME_EDGE
+            side = (
+                "top" if y < edge else "bottom" if y >= h - edge else ""
+            ) + ("left" if x < edge else "right" if x >= w - edge else "")
+            if side:
+                return side
+        bar = getattr(self, "topbar", None)
+        if bar is None:
+            return None
+        bottom = bar.mapTo(self, QPoint(0, bar.height())).y() + 10
+        if y >= bottom:
+            return None
+        child = self.childAt(pos)
+        if child is None or child in (
+            self,
+            bar,
+            self.main_content,
+            self.brand_logo,
+            self.theme_header,
+        ):
+            return "caption"
+        return None
+
+    def nativeEvent(self, kind, message):
+        if self._own_frame:
+            result = self._windowing.frame_message(
+                kind, int(message), self.frame_hit
+            )
+            if result is not None:
+                return True, result
+        return False, 0
 
     def on_master(self, on):
         self.master_state.setText(
@@ -2178,8 +2263,10 @@ class Panel(QWidget):
     def showEvent(self, e):
         super().showEvent(e)
         window = int(self.winId())
+        if self._own_frame:
+            self._windowing.prepare_frame(window)
         self._windowing.dark_title_bar(window)
-        if self._can_glass and not self._glass_ok:
+        if self._can_glass and (self._own_frame or not self._glass_ok):
             self._glass_ok = self._windowing.enable_backdrop(window)
         self._windowing.color_title_bar(window, TITLE_BAR)
         self.refresh()

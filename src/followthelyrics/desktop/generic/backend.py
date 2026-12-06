@@ -46,6 +46,15 @@ class QtWindowing:
     def color_title_bar(self, window, colors):
         pass
 
+    def custom_frame(self):
+        return False
+
+    def prepare_frame(self, window):
+        pass
+
+    def frame_message(self, kind, message, hit_test):
+        return None
+
 
 class UnknownForeground:
     def current(self):

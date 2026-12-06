@@ -150,6 +150,14 @@ class Windowing(Protocol):
         self, window: WindowHandle, colors: TitleBarColors
     ) -> None: ...
 
+    def custom_frame(self) -> bool: ...
+
+    def prepare_frame(self, window: WindowHandle) -> None: ...
+
+    def frame_message(
+        self, kind: bytes, message: int, hit_test: Callable[[], str | None]
+    ) -> int | None: ...
+
 
 @dataclass(frozen=True)
 class ForegroundApp:

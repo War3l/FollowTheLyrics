@@ -28,6 +28,26 @@ DWMWA_SYSTEMBACKDROP_TYPE = 38
 DWMWCP_ROUND = 2
 DWMSBT_TRANSIENTWINDOW = 3
 BACKDROP_MIN_BUILD = 22621
+GWL_STYLE = -16
+WS_FRAME = 0x00C00000 | 0x00040000 | 0x00080000 | 0x00020000 | 0x00010000
+SWP_NOZORDER = 0x0004
+SWP_FRAMECHANGED = 0x0020
+WM_NCCALCSIZE = 0x0083
+WM_NCHITTEST = 0x0084
+SM_CXSIZEFRAME = 32
+SM_CYSIZEFRAME = 33
+SM_CXPADDEDBORDER = 92
+HIT_CODES = {
+    "caption": 2,
+    "left": 10,
+    "right": 11,
+    "top": 12,
+    "topleft": 13,
+    "topright": 14,
+    "bottom": 15,
+    "bottomleft": 16,
+    "bottomright": 17,
+}
 
 
 class Margins(ctypes.Structure):
@@ -52,6 +72,30 @@ def _bgr(color):
     rgb = int(color.lstrip("#"), 16)
     red, green, blue = rgb >> 16, (rgb >> 8) & 0xFF, rgb & 0xFF
     return (blue << 16) | (green << 8) | red
+
+
+_frame_dll = None
+
+
+def _frame_api():
+    global _frame_dll
+    if _frame_dll is None:
+        dll = ctypes.WinDLL("user32")
+        dll.SetWindowPos.argtypes = (
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        )
+        dll.IsZoomed.argtypes = (wintypes.HWND,)
+        dll.GetDpiForWindow.argtypes = (wintypes.HWND,)
+        dll.GetDpiForWindow.restype = wintypes.UINT
+        dll.GetSystemMetricsForDpi.argtypes = (ctypes.c_int, wintypes.UINT)
+        _frame_dll = dll
+    return _frame_dll
 
 
 class ForegroundHook:
@@ -153,6 +197,56 @@ class DwmWindowing:
             )
         except Exception:
             logger.debug("round_corners failed", exc_info=True)
+
+    def custom_frame(self):
+        return True
+
+    def prepare_frame(self, window):
+        try:
+            user32 = api.user32()
+            style = user32.GetWindowLongPtrW(window, GWL_STYLE)
+            user32.SetWindowLongPtrW(window, GWL_STYLE, style | WS_FRAME)
+            margins = Margins(0, 0, 1, 0)
+            ctypes.windll.dwmapi.DwmExtendFrameIntoClientArea(
+                ctypes.c_void_p(int(window)), ctypes.byref(margins)
+            )
+            _frame_api().SetWindowPos(
+                window,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE
+                | SWP_NOSIZE
+                | SWP_NOZORDER
+                | SWP_NOACTIVATE
+                | SWP_FRAMECHANGED,
+            )
+        except Exception:
+            logger.debug("prepare_frame failed", exc_info=True)
+        self.round_corners(window)
+
+    def frame_message(self, kind, message, hit_test):
+        if kind != b"windows_generic_MSG":
+            return None
+        msg = wintypes.MSG.from_address(message)
+        if msg.message == WM_NCCALCSIZE and msg.wParam:
+            user32 = _frame_api()
+            if user32.IsZoomed(msg.hWnd):
+                dpi = user32.GetDpiForWindow(msg.hWnd)
+                pad = user32.GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)
+                dx = user32.GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + pad
+                dy = user32.GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + pad
+                rect = wintypes.RECT.from_address(msg.lParam)
+                rect.left += dx
+                rect.right -= dx
+                rect.top += dy
+                rect.bottom -= dy
+            return 0
+        if msg.message == WM_NCHITTEST:
+            return HIT_CODES.get(hit_test() or "")
+        return None
 
     def color_title_bar(self, window, colors):
         try:

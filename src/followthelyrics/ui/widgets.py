@@ -200,6 +200,10 @@ def set_theme_icon(path=None, animation=False):
     _theme_animation = bool(_theme_icon and animation)
 
 
+def theme_icon_active():
+    return _theme_icon is not None
+
+
 def theme_animation_enabled():
     return _theme_animation
 
@@ -859,6 +863,61 @@ class MiniPlayer(Hover, QAbstractButton):
                 self.artist, Qt.TextElideMode.ElideRight, tw
             ),
         )
+
+
+class WindowButton(Hover, QAbstractButton):
+    def __init__(self, kind, parent=None):
+        super().__init__(parent)
+        self.init_hover()
+        self.kind = kind
+        self.setFixedSize(34, 34)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def set_kind(self, kind):
+        if kind != self.kind:
+            self.kind = kind
+            self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        hot = "#d9e5484d" if self.kind == "close" else "#22ffffff"
+        p.setPen(QPen(mix(CARD_BORDER, "#70ffffff", self._hover), 1))
+        p.setBrush(mix(FIELD, hot, self._hover))
+        p.drawEllipse(r)
+        pen = QPen(QColor(TEXT), 1.4)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        c = r.center()
+        k = 4.5
+        if self.kind == "min":
+            p.drawLine(QPointF(c.x() - k, c.y()), QPointF(c.x() + k, c.y()))
+        elif self.kind == "max":
+            p.drawRoundedRect(QRectF(c.x() - k, c.y() - k, 2 * k, 2 * k), 2, 2)
+        elif self.kind == "restore":
+            p.drawRoundedRect(
+                QRectF(c.x() - k, c.y() - k + 2.5, 2 * k - 2.5, 2 * k - 2.5),
+                1.5,
+                1.5,
+            )
+            p.drawLine(
+                QPointF(c.x() - k + 2.5, c.y() - k),
+                QPointF(c.x() + k, c.y() - k),
+            )
+            p.drawLine(
+                QPointF(c.x() + k, c.y() - k),
+                QPointF(c.x() + k, c.y() + k - 2.5),
+            )
+        else:
+            p.drawLine(
+                QPointF(c.x() - k, c.y() - k), QPointF(c.x() + k, c.y() + k)
+            )
+            p.drawLine(
+                QPointF(c.x() + k, c.y() - k), QPointF(c.x() - k, c.y() + k)
+            )
 
 
 class ModeCard(Hover, QAbstractButton):
