@@ -1699,7 +1699,9 @@ class Panel(QWidget):
         widgets.UI["ink"] = widgets.ink_for(paint_accent)
         a = paint_accent.name()
         r, g, b = (
-            paint_accent.red(), paint_accent.green(), paint_accent.blue()
+            paint_accent.red(),
+            paint_accent.green(),
+            paint_accent.blue(),
         )
         ink = widgets.UI["ink"].name()
         text, dim = widgets.TEXT, widgets.DIM
@@ -1956,7 +1958,9 @@ class Panel(QWidget):
                 font: 500 13px {ft};
             }}
         """
-        self.setStyleSheet(stylesheet + "\n" + self.app.addons.theme_stylesheet())
+        self.setStyleSheet(
+            stylesheet + "\n" + self.app.addons.theme_stylesheet()
+        )
         for w in self.findChildren(QWidget):
             w.update()
         self.update()
@@ -1968,7 +1972,8 @@ class Panel(QWidget):
         sidebar = self.app.addons.theme_layout() == "sidebar"
         base = (
             QColor(8, 6, 16, 200 if glass else 255)
-            if sidebar else QColor(6, 6, 8, 150 if glass else 255)
+            if sidebar
+            else QColor(6, 6, 8, 150 if glass else 255)
         )
         if self._can_glass:
             p.setCompositionMode(
@@ -1980,12 +1985,14 @@ class Panel(QWidget):
             )
         else:
             p.fillRect(
-                self.rect(), QColor("#090713") if sidebar else QColor(widgets.BG)
+                self.rect(),
+                QColor("#090713") if sidebar else QColor(widgets.BG),
             )
         w, h = self.width(), self.height()
         aura = (
             [QColor("#4f1988"), QColor("#2c1554"), QColor("#43186b")]
-            if sidebar else self._aura
+            if sidebar
+            else self._aura
         )
         for (cx, cy, radius, strength), col in zip(
             (
