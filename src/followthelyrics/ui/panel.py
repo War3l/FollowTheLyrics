@@ -505,9 +505,7 @@ class Panel(QWidget):
         self.theme_lyric_label.setVisible(
             self.app.addons.theme_feature("labels")
         )
-        track_margin = (
-            18 if self.app.addons.theme_feature("track") else 0
-        )
+        track_margin = 18 if self.app.addons.theme_feature("track") else 0
         track_layout = self.theme_track_frame.layout()
         lyrics_layout = self.theme_lyrics_frame.layout()
         if track_layout is not None:
@@ -515,9 +513,7 @@ class Panel(QWidget):
                 track_margin, track_margin, track_margin, track_margin
             )
         if lyrics_layout is not None:
-            lyric_margin = (
-                18 if self.app.addons.theme_feature("lyrics") else 0
-            )
+            lyric_margin = 18 if self.app.addons.theme_feature("lyrics") else 0
             lyrics_layout.setContentsMargins(
                 lyric_margin,
                 12 if lyric_margin else 0,
@@ -526,9 +522,7 @@ class Panel(QWidget):
             )
         self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
-        self.theme_header.setVisible(
-            self.app.addons.theme_feature("header")
-        )
+        self.theme_header.setVisible(self.app.addons.theme_feature("header"))
         self.theme_header_rule.setVisible(
             self.app.addons.theme_feature("header")
         )
