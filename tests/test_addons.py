@@ -672,9 +672,7 @@ def test_theme_ui_metadata_is_supplied_by_enabled_addon(tmp_path):
         "theme_layout": "sidebar",
         "theme_ui": ui,
     }
-    package = make_zip(
-        tmp_path / "theme-ui.zip", manifest, {"addon.py": ""}
-    )
+    package = make_zip(tmp_path / "theme-ui.zip", manifest, {"addon.py": ""})
     manager = AddonManager(tmp_path / "data")
     manager.install(package, enable=True)
     assert manager.theme_ui() == ui
