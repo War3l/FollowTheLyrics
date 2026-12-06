@@ -318,7 +318,14 @@ class Panel(QWidget):
         self.page_list = list(PAGES) + self.sub_list[1:]
         self.current = "home"
         self.last_sub = "addons"
-        main = QVBoxLayout(self)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.theme_sidebar = self.build_theme_sidebar()
+        outer.addWidget(self.theme_sidebar)
+        self.main_content = QWidget(self)
+        outer.addWidget(self.main_content, 1)
+        main = QVBoxLayout(self.main_content)
         main.setContentsMargins(36, 20, 22, 0)
         main.setSpacing(18)
         main.addWidget(self.build_topbar())
@@ -386,6 +393,7 @@ class Panel(QWidget):
         self._fade_anim = widgets.make_anim(self, self._fade_step, 240)
         self._fade_anim.finished.connect(self._fade_done)
         self._building = False
+        self.refresh_theme_layout()
         self.apply_style(widgets.DEFAULT_ACCENT)
         self.go("home", animate=False)
         self.sync_from_cfg()
@@ -397,6 +405,55 @@ class Panel(QWidget):
         self.anim_timer.timeout.connect(self.tick)
         self.anim_timer.start(33)
         self.refresh()
+
+    def build_theme_sidebar(self):
+        sidebar = QFrame(self)
+        sidebar.setObjectName("ThemeSidebar")
+        sidebar.setFixedWidth(238)
+        lay = QVBoxLayout(sidebar)
+        lay.setContentsMargins(14, 24, 14, 22)
+        lay.setSpacing(7)
+        brand = QLabel("FollowTheLyrics")
+        brand.setProperty("themeBrand", True)
+        lay.addWidget(brand)
+        edition = QLabel("CAT'S EDITION")
+        edition.setProperty("themeEdition", True)
+        lay.addWidget(edition)
+        lay.addSpacing(28)
+        self.theme_sidebar_buttons = {}
+        for key, raw_label, _icon, _title, _hint in PAGES:
+            control = QPushButton(i18n.tr(raw_label))
+            control.setProperty("themeNav", True)
+            control.setProperty("active", False)
+            control.setCursor(Qt.CursorShape.PointingHandCursor)
+            control.clicked.connect(
+                lambda _checked=False, target=key: self.nav.select(target)
+            )
+            lay.addWidget(control)
+            self.theme_sidebar_buttons[key] = control
+        lay.addStretch(1)
+        footer = QLabel(f"Cat's Edition  •  v{version.current()}")
+        footer.setProperty("themeFooter", True)
+        lay.addWidget(footer)
+        sidebar.hide()
+        return sidebar
+
+    def refresh_theme_layout(self):
+        sidebar = self.app.addons.theme_layout() == "sidebar"
+        self.theme_sidebar.setVisible(sidebar)
+        self.nav.setVisible(not sidebar)
+        self.brand_logo.setVisible(not sidebar)
+        margins = (24, 18, 24, 8) if sidebar else (36, 20, 22, 0)
+        self.main_content.layout().setContentsMargins(*margins)
+        self._refresh_sidebar_selection()
+
+    def _refresh_sidebar_selection(self):
+        for key, control in self.theme_sidebar_buttons.items():
+            active = key == self.current
+            if control.property("active") != active:
+                control.setProperty("active", active)
+                control.style().unpolish(control)
+                control.style().polish(control)
 
     def refresh_brand_logo(self):
         image = widgets.icon_pixmap(184)
@@ -545,6 +602,7 @@ class Panel(QWidget):
             self.addons.shown()
         grouped = key in [p[0] for p in self.sub_list]
         self.current = key
+        self._refresh_sidebar_selection()
         if grouped:
             self.last_sub = key
             self.subnav.select(key, emit=False)
@@ -1633,10 +1691,14 @@ class Panel(QWidget):
 
     def apply_style(self, accent: QColor):
         self._accent_name = accent.name()
-        widgets.UI["accent"] = QColor(accent)
-        widgets.UI["ink"] = widgets.ink_for(accent)
-        a = accent.name()
-        r, g, b = accent.red(), accent.green(), accent.blue()
+        theme_accent = self.app.addons.theme_accent()
+        paint_accent = QColor(theme_accent) if theme_accent else QColor(accent)
+        widgets.UI["accent"] = paint_accent
+        widgets.UI["ink"] = widgets.ink_for(paint_accent)
+        a = paint_accent.name()
+        r, g, b = (
+            paint_accent.red(), paint_accent.green(), paint_accent.blue()
+        )
         ink = widgets.UI["ink"].name()
         text, dim = widgets.TEXT, widgets.DIM
         ft = fd = f'"{widgets.font_family()}"'
@@ -1901,7 +1963,11 @@ class Panel(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         glass = self.glass_on()
-        base = QColor(6, 6, 8, 150 if glass else 255)
+        sidebar = self.app.addons.theme_layout() == "sidebar"
+        base = (
+            QColor(8, 6, 16, 200 if glass else 255)
+            if sidebar else QColor(6, 6, 8, 150 if glass else 255)
+        )
         if self._can_glass:
             p.setCompositionMode(
                 QPainter.CompositionMode.CompositionMode_Source
@@ -1911,7 +1977,9 @@ class Panel(QWidget):
                 QPainter.CompositionMode.CompositionMode_SourceOver
             )
         else:
-            p.fillRect(self.rect(), QColor(widgets.BG))
+            p.fillRect(
+                self.rect(), QColor("#090713") if sidebar else QColor(widgets.BG)
+            )
         w, h = self.width(), self.height()
         for (cx, cy, radius, strength), col in zip(
             (
