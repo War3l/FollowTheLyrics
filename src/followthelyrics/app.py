@@ -182,6 +182,7 @@ class App:
         if hasattr(self, "panel"):
             self.panel.setWindowIcon(icon)
             self.panel.refresh_brand_logo()
+            self.panel.apply_style(widgets.UI["accent"])
         if hasattr(self, "tray"):
             self.tray.setIcon(icon)
         popup = getattr(self, "welcome", None)
