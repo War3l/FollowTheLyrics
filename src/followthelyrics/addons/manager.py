@@ -192,7 +192,10 @@ class AddonManager:
         # Older Lyric Styling packages predate tab-specific settings. Route
         # their appearance controls to Style without changing saved values or
         # requiring users to reinstall the add-on.
-        if addon_id == "lyric-styling" or manifest["name"].casefold() == "lyric styling":
+        if (
+            addon_id == "lyric-styling"
+            or manifest["name"].casefold() == "lyric styling"
+        ):
             return [
                 {**item, "page": item.get("page") or "style"}
                 for item in definitions
