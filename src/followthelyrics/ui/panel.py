@@ -430,7 +430,9 @@ class Panel(QWidget):
         lay.addSpacing(25)
         self.theme_sidebar_buttons = {}
         for key, raw_label, icon_name, _title, _hint in PAGES:
-            display_name = "Now Playing" if key == "home" else i18n.tr(raw_label)
+            display_name = (
+                "Now Playing" if key == "home" else i18n.tr(raw_label)
+            )
             if key == "general":
                 display_name = "Settings"
             control = QPushButton(display_name)
