@@ -597,3 +597,51 @@ def test_theme_stylesheet_rejects_unsafe_filename(tmp_path):
     with pytest.raises(AddonError, match="stylesheet filename"):
         manager.peek(package)
     manager.shutdown()
+
+
+def test_theme_layout_and_accent_are_enabled_only_with_theme(tmp_path):
+    manifest = {
+        "id": "cats-edition",
+        "name": "Cat's Edition Theme",
+        "version": "1.3.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "theme_layout": "sidebar",
+        "theme_accent": "#a979ff",
+    }
+    package = make_zip(
+        tmp_path / "cats-edition.zip", manifest, {"addon.py": ""}
+    )
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    assert manager.theme_layout() == "sidebar"
+    assert manager.theme_accent() == "#a979ff"
+    manager.disable("cats-edition")
+    assert manager.theme_layout() == "default"
+    assert manager.theme_accent() is None
+    manager.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "error"),
+    [
+        ("theme_layout", "arbitrary", "Unsupported theme layout"),
+        ("theme_accent", "purple", "Invalid theme accent"),
+    ],
+)
+def test_theme_metadata_rejects_invalid_values(tmp_path, key, value, error):
+    manifest = {
+        "id": "invalid-theme",
+        "name": "Invalid Theme",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        key: value,
+    }
+    package = make_zip(
+        tmp_path / "invalid-theme.zip", manifest, {"addon.py": ""}
+    )
+    manager = AddonManager(tmp_path / "data")
+    with pytest.raises(AddonError, match=error):
+        manager.peek(package)
+    manager.shutdown()
