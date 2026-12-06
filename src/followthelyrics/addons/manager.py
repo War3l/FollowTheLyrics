@@ -256,6 +256,37 @@ class AddonManager:
             )
         ):
             raise AddonError("Invalid theme aura")
+        sections = data.get("theme_sections", {})
+        allowed_sections = {
+            "sidebar", "header", "labels", "track", "lyrics",
+            "quick_settings", "typography", "controls",
+            "accent", "background",
+        }
+        if (
+            not isinstance(sections, dict)
+            or set(sections) - allowed_sections
+            or any(
+                not isinstance(key, str)
+                or key not in keys
+                or next(
+                    (item["type"] for item in options if item["key"] == key),
+                    None,
+                ) != "boolean"
+                for key in sections.values()
+            )
+        ):
+            raise AddonError("Invalid theme section settings")
+        parts = data.get("theme_qss_parts", {})
+        if (
+            not isinstance(parts, dict)
+            or set(parts) - allowed_sections
+            or any(
+                not isinstance(filename, str)
+                or not re.fullmatch(r"[a-zA-Z0-9_-]+\\.qss", filename)
+                for filename in parts.values()
+            )
+        ):
+            raise AddonError("Invalid theme stylesheet sections")
         skin = data.get("theme_qss")
         if skin is not None and (
             not isinstance(skin, str)
@@ -610,11 +641,34 @@ class AddonManager:
                 )
         return None
 
+    def theme_feature(self, feature: str) -> bool:
+        """Whether the active theme opts into a particular UI section."""
+        for addon_id in list(self.modules):
+            try:
+                manifest = self._installed_manifest(addon_id)
+                if not (
+                    manifest.get("theme_qss")
+                    or manifest.get("theme_qss_parts")
+                    or manifest.get("theme_layout") == "sidebar"
+                ):
+                    continue
+                setting = manifest.get("theme_sections", {}).get(feature)
+                if setting:
+                    return bool(self.get_settings(addon_id).get(setting, True))
+                # Older themes keep their existing all-on behaviour.
+                return True
+            except AddonError:
+                logger.exception("Could not read theme feature %s", feature)
+        return False
+
     def theme_ui(self) -> dict:
         for addon_id in list(self.modules):
             try:
                 manifest = self._installed_manifest(addon_id)
-                if manifest.get("theme_layout") == "sidebar":
+                if (
+                    manifest.get("theme_layout") == "sidebar"
+                    or manifest.get("theme_qss_parts")
+                ):
                     return dict(manifest.get("theme_ui", {}))
             except AddonError:
                 logger.exception("Could not read UI metadata for %s", addon_id)
@@ -625,6 +679,13 @@ class AddonManager:
             try:
                 layout = self._installed_manifest(addon_id).get("theme_layout")
                 if layout == "sidebar":
+                    setting = self._installed_manifest(addon_id).get(
+                        "theme_sections", {}
+                    ).get("sidebar")
+                    if setting and not self.get_settings(addon_id).get(
+                        setting, True
+                    ):
+                        continue
                     return "sidebar"
             except AddonError:
                 logger.exception("Could not read layout for %s", addon_id)
@@ -633,7 +694,13 @@ class AddonManager:
     def theme_accent(self) -> str | None:
         for addon_id in list(self.modules):
             try:
-                accent = self._installed_manifest(addon_id).get("theme_accent")
+                manifest = self._installed_manifest(addon_id)
+                setting = manifest.get("theme_sections", {}).get("accent")
+                if setting and not self.get_settings(addon_id).get(
+                    setting, True
+                ):
+                    continue
+                accent = manifest.get("theme_accent")
                 if isinstance(accent, str):
                     return accent
             except AddonError:
@@ -644,15 +711,28 @@ class AddonManager:
         for addon_id in list(self.modules):
             try:
                 manifest = self._installed_manifest(addon_id)
-                filename = manifest.get("theme_qss")
-                if not filename:
-                    continue
-                path = self.root / addon_id / filename
-                if path.is_symlink() or not path.is_file():
-                    continue
-                if path.stat().st_size > 64 * 1024:
-                    raise AddonError("Theme stylesheet exceeds 64 KiB")
-                return path.read_text(encoding="utf-8")
+                parts = manifest.get("theme_qss_parts")
+                if isinstance(parts, dict) and parts:
+                    settings = self.get_settings(addon_id)
+                    sections = manifest.get("theme_sections", {})
+                    filenames = [
+                        filename
+                        for feature, filename in parts.items()
+                        if settings.get(sections.get(feature), True)
+                    ]
+                else:
+                    filename = manifest.get("theme_qss")
+                    filenames = [filename] if filename else []
+                styles = []
+                for filename in filenames:
+                    path = self.root / addon_id / filename
+                    if path.is_symlink() or not path.is_file():
+                        continue
+                    if path.stat().st_size > 64 * 1024:
+                        raise AddonError("Theme stylesheet exceeds 64 KiB")
+                    styles.append(path.read_text(encoding="utf-8"))
+                if styles:
+                    return "\\n".join(styles)
             except (OSError, UnicodeError, AddonError):
                 logger.exception(
                     "Could not load theme stylesheet for %s", addon_id
