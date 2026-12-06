@@ -542,7 +542,9 @@ def test_legacy_lyric_styling_routes_to_style_without_data_loss(tmp_path):
     )
     definitions = manager.setting_definitions("lyric-styling")
     assert [item["page"] for item in definitions] == [
-        "style", "style", "display"
+        "style",
+        "style",
+        "display",
     ]
     assert manager.get_settings("lyric-styling") == {
         "text_color": "#aabbcc",
@@ -550,9 +552,10 @@ def test_legacy_lyric_styling_routes_to_style_without_data_loss(tmp_path):
         "depth": "2",
     }
     # The routing is only presentation metadata, not a manifest mutation.
-    assert "page" not in manager._installed_manifest("lyric-styling")[
-        "settings"
-    ][0]
+    assert (
+        "page"
+        not in manager._installed_manifest("lyric-styling")["settings"][0]
+    )
     manager.shutdown()
     restarted = AddonManager(tmp_path / "data")
     assert restarted.get_settings("lyric-styling")["text_color"] == "#aabbcc"
