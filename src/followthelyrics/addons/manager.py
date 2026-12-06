@@ -258,9 +258,16 @@ class AddonManager:
             raise AddonError("Invalid theme aura")
         sections = data.get("theme_sections", {})
         allowed_sections = {
-            "sidebar", "header", "labels", "track", "lyrics",
-            "quick_settings", "typography", "controls",
-            "accent", "background",
+            "sidebar",
+            "header",
+            "labels",
+            "track",
+            "lyrics",
+            "quick_settings",
+            "typography",
+            "controls",
+            "accent",
+            "background",
         }
         if (
             not isinstance(sections, dict)
@@ -271,7 +278,8 @@ class AddonManager:
                 or next(
                     (item["type"] for item in options if item["key"] == key),
                     None,
-                ) != "boolean"
+                )
+                != "boolean"
                 for key in sections.values()
             )
         ):
@@ -665,9 +673,8 @@ class AddonManager:
         for addon_id in list(self.modules):
             try:
                 manifest = self._installed_manifest(addon_id)
-                if (
-                    manifest.get("theme_layout") == "sidebar"
-                    or manifest.get("theme_qss_parts")
+                if manifest.get("theme_layout") == "sidebar" or manifest.get(
+                    "theme_qss_parts"
                 ):
                     return dict(manifest.get("theme_ui", {}))
             except AddonError:
@@ -679,9 +686,11 @@ class AddonManager:
             try:
                 layout = self._installed_manifest(addon_id).get("theme_layout")
                 if layout == "sidebar":
-                    setting = self._installed_manifest(addon_id).get(
-                        "theme_sections", {}
-                    ).get("sidebar")
+                    setting = (
+                        self._installed_manifest(addon_id)
+                        .get("theme_sections", {})
+                        .get("sidebar")
+                    )
                     if setting and not self.get_settings(addon_id).get(
                         setting, True
                     ):
