@@ -444,7 +444,9 @@ class Panel(QWidget):
         self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
         margins = (24, 18, 24, 8) if sidebar else (36, 20, 22, 0)
-        self.main_content.layout().setContentsMargins(*margins)
+        content_layout = self.main_content.layout()
+        if content_layout is not None:
+            content_layout.setContentsMargins(*margins)
         self._refresh_sidebar_selection()
 
     def _refresh_sidebar_selection(self):
@@ -452,8 +454,10 @@ class Panel(QWidget):
             active = key == self.current
             if control.property("active") != active:
                 control.setProperty("active", active)
-                control.style().unpolish(control)
-                control.style().polish(control)
+                style = control.style()
+                if style is not None:
+                    style.unpolish(control)
+                    style.polish(control)
 
     def refresh_brand_logo(self):
         image = widgets.icon_pixmap(184)
