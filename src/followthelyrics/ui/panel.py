@@ -330,7 +330,7 @@ class Panel(QWidget):
         main.setContentsMargins(36, 20, 22, 0)
         main.setSpacing(18)
         main.addWidget(self.build_topbar())
-        self.theme_header = QLabel("FollowTheLyrics  —  Cat's Edition")
+        self.theme_header = QLabel("FollowTheLyrics")
         self.theme_header.setProperty("themeHeader", True)
         main.addWidget(self.theme_header)
         self.theme_header_rule = QFrame()
@@ -421,27 +421,24 @@ class Panel(QWidget):
         lay = QVBoxLayout(sidebar)
         lay.setContentsMargins(14, 24, 14, 22)
         lay.setSpacing(7)
-        brand = QLabel("▶  FollowTheLyrics")
+        brand = QLabel("FollowTheLyrics")
+        self.theme_brand = brand
         brand.setProperty("themeBrand", True)
         lay.addWidget(brand)
-        edition = QLabel("Cat's Edition  /  MIDNIGHT VIOLET")
+        edition = QLabel("")
+        self.theme_subtitle = edition
         edition.setProperty("themeEdition", True)
         lay.addWidget(edition)
         lay.addSpacing(25)
         self.theme_sidebar_buttons = {}
         for key, raw_label, icon_name, _title, _hint in PAGES:
-            display_name = (
-                "Now Playing" if key == "home" else i18n.tr(raw_label)
-            )
-            if key == "general":
-                display_name = "Settings"
-            control = QPushButton(display_name)
+            control = QPushButton(i18n.tr(raw_label))
             pic = QPixmap(24, 24)
             pic.fill(Qt.GlobalColor.transparent)
             painter = QPainter(pic)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             widgets.draw_icon(
-                painter, icon_name, QRectF(2, 2, 20, 20), "#d8c3ff"
+                painter, icon_name, QRectF(2, 2, 20, 20), "#cfcfd6"
             )
             painter.end()
             control.setIcon(QIcon(pic))
@@ -455,7 +452,8 @@ class Panel(QWidget):
             lay.addWidget(control)
             self.theme_sidebar_buttons[key] = control
         lay.addStretch(1)
-        footer = QLabel(f"Cat's Edition  •  v{version.current()}")
+        footer = QLabel(f"FollowTheLyrics  •  v{version.current()}")
+        self.theme_footer = footer
         footer.setProperty("themeFooter", True)
         lay.addWidget(footer)
         sidebar.hide()
@@ -464,6 +462,24 @@ class Panel(QWidget):
     def refresh_theme_layout(self):
         sidebar = self.app.addons.theme_layout() == "sidebar"
         self.theme_sidebar.setVisible(sidebar)
+        ui = self.app.addons.theme_ui()
+        self.theme_brand.setText(ui.get("brand", "FollowTheLyrics"))
+        self.theme_subtitle.setText(ui.get("subtitle", ""))
+        self.theme_subtitle.setVisible(sidebar and bool(ui.get("subtitle")))
+        self.theme_header.setText(
+            ui.get("header", ui.get("brand", "FollowTheLyrics"))
+        )
+        self.theme_footer.setText(
+            ui.get("footer", f"FollowTheLyrics  •  v{version.current()}")
+        )
+        self.theme_song_label.setText(ui.get("now_playing_label", "NOW PLAYING"))
+        self.theme_lyric_label.setText(ui.get("lyrics_label", "LIVE LYRICS"))
+        self.theme_sidebar_buttons["home"].setText(
+            ui.get("home_label", i18n.tr("Accueil"))
+        )
+        self.theme_sidebar_buttons["general"].setText(
+            ui.get("settings_label", i18n.tr("Général"))
+        )
         self.theme_song_label.setVisible(sidebar)
         self.theme_lyric_label.setVisible(sidebar)
         track_margin = 18 if sidebar else 0
@@ -2029,12 +2045,10 @@ class Panel(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         glass = self.glass_on()
-        sidebar = self.app.addons.theme_layout() == "sidebar"
-        base = (
-            QColor(8, 6, 16, 200 if glass else 255)
-            if sidebar
-            else QColor(6, 6, 8, 150 if glass else 255)
-        )
+        ui = self.app.addons.theme_ui()
+        bg = ui.get("background")
+        base = QColor(bg) if bg else QColor(6, 6, 8)
+        base.setAlpha(150 if glass else 255)
         if self._can_glass:
             p.setCompositionMode(
                 QPainter.CompositionMode.CompositionMode_Source
@@ -2044,16 +2058,10 @@ class Panel(QWidget):
                 QPainter.CompositionMode.CompositionMode_SourceOver
             )
         else:
-            p.fillRect(
-                self.rect(),
-                QColor("#090713") if sidebar else QColor(widgets.BG),
-            )
+            p.fillRect(self.rect(), QColor(bg) if bg else QColor(widgets.BG))
         w, h = self.width(), self.height()
-        aura = (
-            [QColor("#4f1988"), QColor("#2c1554"), QColor("#43186b")]
-            if sidebar
-            else self._aura
-        )
+        aura_colors = ui.get("aura")
+        aura = [QColor(c) for c in aura_colors] if aura_colors else self._aura
         for (cx, cy, radius, strength), col in zip(
             (
                 (0.04, -0.05, 0.72, 120),
