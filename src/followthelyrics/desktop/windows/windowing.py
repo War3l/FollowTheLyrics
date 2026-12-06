@@ -28,13 +28,15 @@ DWMWA_SYSTEMBACKDROP_TYPE = 38
 DWMWCP_ROUND = 2
 DWMSBT_TRANSIENTWINDOW = 3
 BACKDROP_MIN_BUILD = 22621
-GWL_STYLE = -16
-WS_FRAME = 0x00C00000 | 0x00040000 | 0x00080000 | 0x00020000 | 0x00010000
 SWP_NOZORDER = 0x0004
+GWL_STYLE = -16
+WS_SYSMENU = 0x00080000
+WTA_NONCLIENT = 1
+WTNCA_HIDE = 0x1 | 0x2 | 0x4
+DWMWA_COLOR_NONE = 0xFFFFFFFE
 SWP_FRAMECHANGED = 0x0020
 WM_NCCALCSIZE = 0x0083
 WM_NCHITTEST = 0x0084
-SM_CXSIZEFRAME = 32
 SM_CYSIZEFRAME = 33
 SM_CXPADDEDBORDER = 92
 HIT_CODES = {
@@ -48,6 +50,10 @@ HIT_CODES = {
     "bottomleft": 16,
     "bottomright": 17,
 }
+
+
+class ThemeOptions(ctypes.Structure):
+    _fields_ = (("flags", wintypes.DWORD), ("mask", wintypes.DWORD))
 
 
 class Margins(ctypes.Structure):
@@ -94,6 +100,13 @@ def _frame_api():
         dll.GetDpiForWindow.argtypes = (wintypes.HWND,)
         dll.GetDpiForWindow.restype = wintypes.UINT
         dll.GetSystemMetricsForDpi.argtypes = (ctypes.c_int, wintypes.UINT)
+        dll.DefWindowProcW.argtypes = (
+            wintypes.HWND,
+            wintypes.UINT,
+            wintypes.WPARAM,
+            wintypes.LPARAM,
+        )
+        dll.DefWindowProcW.restype = wintypes.LPARAM
         _frame_dll = dll
     return _frame_dll
 
@@ -205,11 +218,7 @@ class DwmWindowing:
         try:
             user32 = api.user32()
             style = user32.GetWindowLongPtrW(window, GWL_STYLE)
-            user32.SetWindowLongPtrW(window, GWL_STYLE, style | WS_FRAME)
-            margins = Margins(0, 0, 1, 0)
-            ctypes.windll.dwmapi.DwmExtendFrameIntoClientArea(
-                ctypes.c_void_p(int(window)), ctypes.byref(margins)
-            )
+            user32.SetWindowLongPtrW(window, GWL_STYLE, style & ~WS_SYSMENU)
             _frame_api().SetWindowPos(
                 window,
                 None,
@@ -223,6 +232,16 @@ class DwmWindowing:
                 | SWP_NOACTIVATE
                 | SWP_FRAMECHANGED,
             )
+            options = ThemeOptions(WTNCA_HIDE, WTNCA_HIDE)
+            ctypes.windll.uxtheme.SetWindowThemeAttribute(
+                ctypes.c_void_p(int(window)),
+                WTA_NONCLIENT,
+                ctypes.byref(options),
+                ctypes.sizeof(options),
+            )
+            _set_attribute(
+                window, DWMWA_CAPTION_COLOR, ctypes.c_uint(DWMWA_COLOR_NONE)
+            )
         except Exception:
             logger.debug("prepare_frame failed", exc_info=True)
         self.round_corners(window)
@@ -233,19 +252,21 @@ class DwmWindowing:
         msg = wintypes.MSG.from_address(message)
         if msg.message == WM_NCCALCSIZE and msg.wParam:
             user32 = _frame_api()
+            rect = wintypes.RECT.from_address(msg.lParam)
+            top = rect.top
+            user32.DefWindowProcW(msg.hWnd, msg.message, msg.wParam, msg.lParam)
+            rect.top = top
             if user32.IsZoomed(msg.hWnd):
                 dpi = user32.GetDpiForWindow(msg.hWnd)
-                pad = user32.GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)
-                dx = user32.GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + pad
-                dy = user32.GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + pad
-                rect = wintypes.RECT.from_address(msg.lParam)
-                rect.left += dx
-                rect.right -= dx
-                rect.top += dy
-                rect.bottom -= dy
+                rect.top += user32.GetSystemMetricsForDpi(
+                    SM_CYSIZEFRAME, dpi
+                ) + user32.GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)
             return 0
         if msg.message == WM_NCHITTEST:
-            return HIT_CODES.get(hit_test() or "")
+            code = HIT_CODES.get(hit_test() or "")
+            if code is None:
+                return None
+            return code
         return None
 
     def color_title_bar(self, window, colors):

@@ -312,8 +312,6 @@ class Panel(QWidget):
         self._windowing = app.desktop.windowing
         self._can_glass = self._windowing.supports_backdrop()
         self._own_frame = self._windowing.custom_frame()
-        if self._own_frame:
-            self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self._glass_ok = False
         if self._can_glass:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -620,14 +618,13 @@ class Panel(QWidget):
 
     def frame_hit(self):
         pos = self.mapFromGlobal(QCursor.pos())
-        x, y, w, h = pos.x(), pos.y(), self.width(), self.height()
+        x, y, w = pos.x(), pos.y(), self.width()
         if not self.isMaximized():
             edge = FRAME_EDGE
-            side = (
-                "top" if y < edge else "bottom" if y >= h - edge else ""
-            ) + ("left" if x < edge else "right" if x >= w - edge else "")
-            if side:
-                return side
+            if y < edge:
+                return "top" + (
+                    "left" if x < edge else "right" if x >= w - edge else ""
+                )
         bar = getattr(self, "topbar", None)
         if bar is None:
             return None
@@ -2263,12 +2260,12 @@ class Panel(QWidget):
     def showEvent(self, e):
         super().showEvent(e)
         window = int(self.winId())
-        if self._own_frame:
-            self._windowing.prepare_frame(window)
         self._windowing.dark_title_bar(window)
         if self._can_glass and (self._own_frame or not self._glass_ok):
             self._glass_ok = self._windowing.enable_backdrop(window)
         self._windowing.color_title_bar(window, TITLE_BAR)
+        if self._own_frame:
+            self._windowing.prepare_frame(window)
         self.refresh()
 
     def closeEvent(self, e):
