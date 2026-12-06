@@ -173,7 +173,7 @@ class AddonManager:
         skin = data.get("theme_qss")
         if skin is not None and (
             not isinstance(skin, str)
-            or not re.fullmatch(r"[a-zA-Z0-9_-]+\\.qss", skin)
+            or not re.fullmatch(r"[a-zA-Z0-9_-]+\.qss", skin)
         ):
             raise AddonError("Invalid theme stylesheet filename")
         author = data.get("author", "")
