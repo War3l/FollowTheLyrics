@@ -515,11 +515,14 @@ class Panel(QWidget):
                 track_margin, track_margin, track_margin, track_margin
             )
         if lyrics_layout is not None:
+            lyric_margin = (
+                18 if self.app.addons.theme_feature("lyrics") else 0
+            )
             lyrics_layout.setContentsMargins(
-                track_margin,
-                12 if self.app.addons.theme_feature("lyrics") else 0,
-                18 if self.app.addons.theme_feature("lyrics") else 0,
-                12 if self.app.addons.theme_feature("lyrics") else 0,
+                lyric_margin,
+                12 if lyric_margin else 0,
+                lyric_margin,
+                12 if lyric_margin else 0,
             )
         self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
