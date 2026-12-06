@@ -170,6 +170,14 @@ class AddonManager:
             ):
                 raise AddonError("Invalid add-on colour default")
             keys.add(key)
+        if data.get("theme_layout", "default") not in ("default", "sidebar"):
+            raise AddonError("Unsupported theme layout")
+        theme_accent = data.get("theme_accent")
+        if theme_accent is not None and (
+            not isinstance(theme_accent, str)
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", theme_accent)
+        ):
+            raise AddonError("Invalid theme accent")
         skin = data.get("theme_qss")
         if skin is not None and (
             not isinstance(skin, str)
@@ -534,6 +542,26 @@ class AddonManager:
                 logger.exception(
                     "Add-on %s failed setting screen layout", addon_id
                 )
+        return None
+
+    def theme_layout(self) -> str:
+        for addon_id in list(self.modules):
+            try:
+                layout = self._installed_manifest(addon_id).get("theme_layout")
+                if layout == "sidebar":
+                    return "sidebar"
+            except AddonError:
+                logger.exception("Could not read layout for %s", addon_id)
+        return "default"
+
+    def theme_accent(self) -> str | None:
+        for addon_id in list(self.modules):
+            try:
+                accent = self._installed_manifest(addon_id).get("theme_accent")
+                if isinstance(accent, str):
+                    return accent
+            except AddonError:
+                logger.exception("Could not read accent for %s", addon_id)
         return None
 
     def theme_stylesheet(self) -> str:
