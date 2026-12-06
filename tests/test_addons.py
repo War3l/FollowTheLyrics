@@ -648,3 +648,65 @@ def test_theme_metadata_rejects_invalid_values(tmp_path, key, value, error):
     with pytest.raises(AddonError, match=error):
         manager.peek(package)
     manager.shutdown()
+
+
+def test_theme_ui_metadata_is_supplied_by_enabled_addon(tmp_path):
+    ui = {
+        "brand": "Sample Edition",
+        "subtitle": "MIDNIGHT",
+        "header": "FollowTheLyrics — Sample Edition",
+        "footer": "Custom theme",
+        "home_label": "Now Playing",
+        "settings_label": "Settings",
+        "now_playing_label": "CURRENT TRACK",
+        "lyrics_label": "LIVE LYRICS",
+        "background": "#080610",
+        "aura": ["#4f1988", "#2c1554", "#43186b"],
+    }
+    manifest = {
+        "id": "sample-theme",
+        "name": "Sample Theme",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "theme_layout": "sidebar",
+        "theme_ui": ui,
+    }
+    package = make_zip(
+        tmp_path / "theme-ui.zip", manifest, {"addon.py": ""}
+    )
+    manager = AddonManager(tmp_path / "data")
+    manager.install(package, enable=True)
+    assert manager.theme_ui() == ui
+    manager.disable("sample-theme")
+    assert manager.theme_ui() == {}
+    manager.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("ui", "error"),
+    [
+        ({"brand": 42}, "Invalid theme UI label"),
+        ({"unknown": "value"}, "Invalid theme UI metadata"),
+        ({"background": "blue"}, "Invalid theme background"),
+        ({"aura": ["#333333"]}, "Invalid theme aura"),
+        ({"aura": ["#ffffff", 12, "#000000"]}, "Invalid theme aura"),
+    ],
+)
+def test_invalid_theme_ui_metadata_rejected(tmp_path, ui, error):
+    manifest = {
+        "id": "invalid-ui-theme",
+        "name": "Invalid Theme UI",
+        "version": "1.0.0",
+        "api_version": 1,
+        "entry": "addon.py",
+        "theme_layout": "sidebar",
+        "theme_ui": ui,
+    }
+    package = make_zip(
+        tmp_path / "invalid-ui-theme.zip", manifest, {"addon.py": ""}
+    )
+    manager = AddonManager(tmp_path / "data")
+    with pytest.raises(AddonError, match=error):
+        manager.peek(package)
+    manager.shutdown()
