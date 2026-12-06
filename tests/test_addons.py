@@ -514,7 +514,7 @@ def test_drawing_failure_disables_addon_once(tmp_path, callback, action):
     manager.shutdown()
 
 
-def test_legacy_lyric_styling_settings_route_to_style_without_data_loss(tmp_path):
+def test_legacy_lyric_styling_routes_to_style_without_data_loss(tmp_path):
     manifest = {
         "id": "lyric-styling",
         "name": "Lyric Styling",
