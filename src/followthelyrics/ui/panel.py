@@ -464,6 +464,20 @@ class Panel(QWidget):
         self.theme_sidebar.setVisible(sidebar)
         self.theme_song_label.setVisible(sidebar)
         self.theme_lyric_label.setVisible(sidebar)
+        track_margin = 18 if sidebar else 0
+        track_layout = self.theme_track_frame.layout()
+        lyrics_layout = self.theme_lyrics_frame.layout()
+        if track_layout is not None:
+            track_layout.setContentsMargins(
+                track_margin, track_margin, track_margin, track_margin
+            )
+        if lyrics_layout is not None:
+            lyrics_layout.setContentsMargins(
+                track_margin,
+                12 if sidebar else 0,
+                track_margin,
+                12 if sidebar else 0,
+            )
         self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
         self.theme_header.setVisible(sidebar)
@@ -781,7 +795,10 @@ class Panel(QWidget):
         self.progress = widgets.ProgressView()
         box.addWidget(self.progress)
         top.addLayout(box, 1)
-        hero.lay.addLayout(top)
+        self.theme_track_frame = QFrame()
+        self.theme_track_frame.setObjectName("ThemeTrackFrame")
+        self.theme_track_frame.setLayout(top)
+        hero.add(self.theme_track_frame)
         sep = QFrame()
         sep.setFixedHeight(1)
         sep.setProperty("role", "sep")
@@ -793,11 +810,17 @@ class Panel(QWidget):
         self.lyric.setProperty("role", "lyric")
         self.lyric.setWordWrap(True)
         self.lyric.setMinimumHeight(34)
-        hero.add(self.lyric)
         self.lyric_tr = QLabel()
         self.lyric_tr.setProperty("role", "hint")
         self.lyric_tr.setWordWrap(True)
-        hero.add(self.lyric_tr)
+        self.theme_lyrics_frame = QFrame()
+        self.theme_lyrics_frame.setObjectName("ThemeLyricsFrame")
+        lyrics_layout = QVBoxLayout(self.theme_lyrics_frame)
+        lyrics_layout.setContentsMargins(0, 0, 0, 0)
+        lyrics_layout.setSpacing(6)
+        lyrics_layout.addWidget(self.lyric)
+        lyrics_layout.addWidget(self.lyric_tr)
+        hero.add(self.theme_lyrics_frame)
 
         self.fs_warn = QLabel()
         self.fs_warn.setProperty("role", "warn")
