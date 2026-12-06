@@ -472,7 +472,9 @@ class Panel(QWidget):
         self.theme_footer.setText(
             ui.get("footer", f"FollowTheLyrics  •  v{version.current()}")
         )
-        self.theme_song_label.setText(ui.get("now_playing_label", "NOW PLAYING"))
+        self.theme_song_label.setText(
+            ui.get("now_playing_label", "NOW PLAYING")
+        )
         self.theme_lyric_label.setText(ui.get("lyrics_label", "LIVE LYRICS"))
         self.theme_sidebar_buttons["home"].setText(
             ui.get("home_label", i18n.tr("Accueil"))
