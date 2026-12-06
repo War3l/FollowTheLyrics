@@ -499,9 +499,15 @@ class Panel(QWidget):
         self.theme_sidebar_buttons["general"].setText(
             ui.get("settings_label", i18n.tr("Général"))
         )
-        self.theme_song_label.setVisible(sidebar)
-        self.theme_lyric_label.setVisible(sidebar)
-        track_margin = 18 if sidebar else 0
+        self.theme_song_label.setVisible(
+            self.app.addons.theme_feature("labels")
+        )
+        self.theme_lyric_label.setVisible(
+            self.app.addons.theme_feature("labels")
+        )
+        track_margin = (
+            18 if self.app.addons.theme_feature("track") else 0
+        )
         track_layout = self.theme_track_frame.layout()
         lyrics_layout = self.theme_lyrics_frame.layout()
         if track_layout is not None:
@@ -511,14 +517,18 @@ class Panel(QWidget):
         if lyrics_layout is not None:
             lyrics_layout.setContentsMargins(
                 track_margin,
-                12 if sidebar else 0,
-                track_margin,
-                12 if sidebar else 0,
+                12 if self.app.addons.theme_feature("lyrics") else 0,
+                18 if self.app.addons.theme_feature("lyrics") else 0,
+                12 if self.app.addons.theme_feature("lyrics") else 0,
             )
         self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
-        self.theme_header.setVisible(sidebar)
-        self.theme_header_rule.setVisible(sidebar)
+        self.theme_header.setVisible(
+            self.app.addons.theme_feature("header")
+        )
+        self.theme_header_rule.setVisible(
+            self.app.addons.theme_feature("header")
+        )
         margins = (24, 18, 24, 8) if sidebar else (36, 20, 22, 0)
         content_layout = self.main_content.layout()
         if content_layout is not None:
@@ -679,6 +689,15 @@ class Panel(QWidget):
     def save_addon_setting(self, addon_id, key, value):
         try:
             self.app.addons.set_settings(addon_id, {key: value})
+            definitions = self.app.addons.setting_definitions(addon_id)
+            if any(
+                item["key"] == key and item["type"] == "boolean"
+                for item in definitions
+            ):
+                self.refresh_theme_layout()
+                self.apply_style(QColor(self._accent_name))
+                self.update()
+
         except Exception as exc:
             logger.exception("Could not save add-on setting")
             QMessageBox.warning(self, i18n.tr("Add-ons"), str(exc))
@@ -2144,7 +2163,11 @@ class Panel(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         glass = self.glass_on()
         ui = self.app.addons.theme_ui()
-        bg = ui.get("background")
+        bg = (
+            ui.get("background")
+            if self.app.addons.theme_feature("background")
+            else None
+        )
         base = QColor(bg) if bg else QColor(6, 6, 8)
         base.setAlpha(150 if glass else 255)
         if self._can_glass:
@@ -2158,7 +2181,11 @@ class Panel(QWidget):
         else:
             p.fillRect(self.rect(), QColor(bg) if bg else QColor(widgets.BG))
         w, h = self.width(), self.height()
-        aura_colors = ui.get("aura")
+        aura_colors = (
+            ui.get("aura")
+            if self.app.addons.theme_feature("background")
+            else None
+        )
         aura = [QColor(c) for c in aura_colors] if aura_colors else self._aura
         for (cx, cy, radius, strength), col in zip(
             (
