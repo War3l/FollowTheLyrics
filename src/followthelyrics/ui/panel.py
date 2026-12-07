@@ -693,6 +693,58 @@ class Panel(QWidget):
             card.setParent(None)
             card.deleteLater()
         self._addon_cards.clear()
+        for card, added in self._inline_addon_rows:
+            for widget in added:
+                card.lay.removeWidget(widget)
+                widget.setParent(None)
+                widget.deleteLater()
+        self._inline_addon_rows.clear()
+        for name, count in self.inline_style_row_counts.items():
+            self.inline_style_cards[name].rows = count
+        for widget in self._inline_addon_widgets:
+            self.native_color_row.removeWidget(widget)
+            self.color_group.removeButton(widget)
+            widget.setParent(None)
+            widget.deleteLater()
+        self._inline_addon_widgets.clear()
+        self.color_cards = {
+            key: card
+            for key, card in self.color_cards.items()
+            if key in ("album", "white")
+        }
+        for choice in self.app.addons.inline_color_choices():
+            addon_id = choice["addon_id"]
+            setting = choice["setting"]
+            active_setting = choice["active_setting"]
+            key = f"addon:{addon_id}:{setting}"
+            title = localized(choice["label"], i18n.language()) or setting
+            card = widgets.ColorCard(
+                key,
+                title,
+                i18n.tr("Choose your own lyric colour."),
+                lambda addon=addon_id, setting=setting: [
+                    QColor(self.app.addons.get_settings(addon)[setting])
+                ],
+            )
+            card.clicked.connect(
+                lambda _=False, addon=addon_id, active=active_setting: (
+                    self.select_inline_color(addon, active)
+                )
+            )
+            self.color_group.addButton(card)
+            self.native_color_row.addWidget(card)
+            self.color_cards[key] = card
+            self._inline_addon_widgets.append(card)
+            edit_button = button(i18n.tr("Choose custom colour"))
+            edit_button.clicked.connect(
+                lambda _=False, control=card, addon=addon_id, color=setting: (
+                    self.pick_addon_color(control, addon, color)
+                )
+            )
+            self.native_colors_card.add(edit_button)
+            self._inline_addon_rows.append(
+                (self.native_colors_card, [edit_button])
+            )
         for info in self.app.addons.list_addons():
             if info.kind != "ftl" or not info.enabled:
                 continue
@@ -700,20 +752,28 @@ class Panel(QWidget):
             values = self.app.addons.get_settings(info.id)
             pages = {}
             for item in definitions:
-                page = item.get("page") or "general"
-                if page not in self.pages:
+                if item.get("hidden") or item.get("placement") == "style.colors":
                     continue
-                if page not in pages:
-                    card = Card(info.name)
-                    pages[page] = card
-                    content = self.pages[page].widget()
-                    if content is None:
+                placement = item.get("placement")
+                page = item.get("page") or "general"
+                if placement in self.inline_style_cards:
+                    card = self.inline_style_cards[placement]
+                else:
+                    if page not in self.pages:
                         continue
-                    layout = content.layout()
-                    if layout is None:
-                        continue
-                    layout.insertWidget(layout.count() - 1, card)
-                    self._addon_cards.append(card)
+                    if page not in pages:
+                        card = Card(info.name)
+                        pages[page] = card
+                        content = self.pages[page].widget()
+                        if content is None:
+                            continue
+                        layout = content.layout()
+                        if layout is None:
+                            continue
+                        layout.insertWidget(layout.count() - 1, card)
+                        self._addon_cards.append(card)
+                    card = pages[page]
+                before = card.lay.count()
                 key = item["key"]
                 if item["type"] == "boolean":
                     toggle = widgets.Toggle()
@@ -723,7 +783,7 @@ class Panel(QWidget):
                             self.save_addon_setting(addon, setting, value)
                         )
                     )
-                    pages[page].add_row(
+                    card.add_row(
                         localized(item.get("label"), i18n.language()) or key,
                         toggle,
                     )
@@ -736,7 +796,7 @@ class Panel(QWidget):
                             self.pick_addon_color(control, addon, setting)
                         )
                     )
-                    pages[page].add_row(
+                    card.add_row(
                         localized(item.get("label"), i18n.language()) or key,
                         picker,
                     )
@@ -750,10 +810,37 @@ class Panel(QWidget):
                             )
                         )
                     )
-                    pages[page].add_row(
+                    card.add_row(
                         localized(item.get("label"), i18n.language()) or key,
                         text_field,
                     )
+                if placement in self.inline_style_cards:
+                    added = [
+                        card.lay.itemAt(index).widget()
+                        for index in range(before, card.lay.count())
+                    ]
+                    self._inline_addon_rows.append((card, added))
+        if not getattr(self, "_building", True):
+            self.sync_from_cfg()
+
+    def select_native_color(self, key):
+        for choice in self.app.addons.inline_color_choices():
+            if choice["active"]:
+                self.save_addon_setting(
+                    choice["addon_id"], choice["active_setting"], False
+                )
+        self.set("color", key)
+        self.sync_from_cfg()
+
+    def select_inline_color(self, addon_id, active_setting):
+        for choice in self.app.addons.inline_color_choices():
+            wanted = choice["addon_id"] == addon_id
+            if choice["active"] != wanted:
+                self.save_addon_setting(
+                    choice["addon_id"], choice["active_setting"], wanted
+                )
+        self.set("color", "white")
+        self.sync_from_cfg()
 
     def pick_addon_color(self, control, addon_id, key):
         current = QColor(self.app.addons.get_settings(addon_id).get(key))
@@ -762,8 +849,11 @@ class Panel(QWidget):
             return
         value = selected.name()
         self.save_addon_setting(addon_id, key, value)
-        control.setText(value.upper())
-        control.setStyleSheet("color: " + value + ";")
+        if isinstance(control, widgets.ColorCard):
+            control.update()
+        else:
+            control.setText(value.upper())
+            control.setStyleSheet("color: " + value + ";")
 
     def save_addon_setting(self, addon_id, key, value):
         try:
@@ -1170,9 +1260,15 @@ class Panel(QWidget):
         }
         for key, c in self.color_cards.items():
             self.color_group.addButton(c)
-            c.clicked.connect(lambda _=False, k=key: self.set("color", k))
+            c.clicked.connect(
+                lambda _=False, k=key: self.select_native_color(k)
+            )
             row.addWidget(c)
         colors.lay.addLayout(row)
+        self.native_color_row = row
+        self.native_colors_card = colors
+        self._inline_addon_widgets = []
+        self._inline_addon_rows = []
 
         motion = Card(i18n.tr("Animation"))
         self.style_picker = widgets.Segmented(translated(settings.STYLES))
@@ -1227,6 +1323,13 @@ class Panel(QWidget):
         self.populate_fonts()
         self.font_list.currentItemChanged.connect(self.on_font)
         fonts.add(self.font_list)
+        self.inline_style_cards = {
+            "style.animation": motion,
+            "style.font": fonts,
+        }
+        self.inline_style_row_counts = {
+            name: card.rows for name, card in self.inline_style_cards.items()
+        }
         return [self.preview, colors, motion, fonts]
 
     def build_music(self):
@@ -1811,7 +1914,14 @@ class Panel(QWidget):
             column = cfg["mode"] in ("classic", "typewriter")
             self.position.setEnabled(column)
             self.position_row.setEnabled(column)
-            self.color_cards[cfg["color"]].setChecked(True)
+            color_key = cfg["color"]
+            for choice in self.app.addons.inline_color_choices():
+                if choice["active"]:
+                    color_key = f"addon:{choice['addon_id']}:{choice['setting']}"
+                    break
+            self.color_cards.get(
+                color_key, self.color_cards[cfg["color"]]
+            ).setChecked(True)
             self.style_picker.set_value(cfg["style"])
             self.title_drop.set_value(cfg.get("title_drop", "always"))
             self.style_row.setEnabled(cfg["mode"] != "typewriter")
@@ -1847,7 +1957,7 @@ class Panel(QWidget):
             else mode
         )
         self.tile_style.set_value(
-            f"{i18n.tr('Album' if cfg['color'] == 'album' else 'Blanc')} · "
+            f"{i18n.tr('Album' if color_key == 'album' else 'Blanc' if color_key == 'white' else 'Custom')} · "
             f"{i18n.tr(settings.STYLES[cfg['style']])}"
         )
         self.preview.update()
