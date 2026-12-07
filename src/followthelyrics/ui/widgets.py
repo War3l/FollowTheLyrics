@@ -837,11 +837,11 @@ class ProgressView(QWidget):
         super().__init__(parent)
         self.setFixedHeight(40)
         self.elapsed, self.duration = 0.0, 0.0
-        self.style = "smooth"
+        self.progress_style = "smooth"
         self.time_display = "elapsed"
 
     def configure(self, style="smooth", time_display="elapsed"):
-        self.style = style if style in self.STYLES else "smooth"
+        self.progress_style = style if style in self.STYLES else "smooth"
         self.time_display = (
             time_display if time_display in self.TIME_DISPLAYS else "elapsed"
         )
@@ -866,7 +866,7 @@ class ProgressView(QWidget):
         background = QColor("#48ffffff")
         painter.setPen(Qt.PenStyle.NoPen)
 
-        if self.style == "segments":
+        if self.progress_style == "segments":
             segments = 28
             gap = 3.0
             segment_width = max(1.0, (width - gap * (segments - 1)) / segments)
@@ -879,13 +879,13 @@ class ProgressView(QWidget):
                 )
                 painter.drawRoundedRect(QRectF(x, 6, segment_width, 6), 2, 2)
         else:
-            thickness = 3.5 if self.style == "minimal" else 6.0
+            thickness = 3.5 if self.progress_style == "minimal" else 6.0
             track = QRectF(2, 6, width, thickness)
             painter.setBrush(background)
             painter.drawRoundedRect(track, thickness / 2, thickness / 2)
             if fraction > 0:
                 fill = QRectF(2, 6, max(1.0, width * fraction), thickness)
-                if self.style == "smooth":
+                if self.progress_style == "smooth":
                     gradient = QLinearGradient(fill.topLeft(), fill.topRight())
                     gradient.setColorAt(0, accent.lighter(120))
                     gradient.setColorAt(1, accent)
@@ -893,7 +893,7 @@ class ProgressView(QWidget):
                 else:
                     painter.setBrush(accent)
                 painter.drawRoundedRect(fill, thickness / 2, thickness / 2)
-                if self.style == "smooth":
+                if self.progress_style == "smooth":
                     tip = 2 + width * fraction
                     glow = QColor(accent)
                     glow.setAlpha(90)
