@@ -214,7 +214,10 @@ class AddonManager:
             placement = option.get("placement")
             if placement is not None and (
                 placement not in UI_SLOT_TYPES
-                or (UI_SLOT_TYPES.get(placement) == "colors" and kind != "color")
+                or (
+                    UI_SLOT_TYPES.get(placement) == "colors"
+                    and kind != "color"
+                )
             ):
                 raise AddonError("Invalid add-on setting placement")
             if option.get("hidden", False) not in (True, False):
