@@ -1297,18 +1297,14 @@ class Panel(QWidget):
         self.home_progress_style.changed.connect(
             lambda key: self.set("home_progress_style", key)
         )
-        home.add_row(
-            i18n.tr("Progress appearance"), self.home_progress_style
-        )
+        home.add_row(i18n.tr("Progress appearance"), self.home_progress_style)
         self.home_progress_time = widgets.Segmented(
             translated(settings.HOME_TIME_DISPLAYS)
         )
         self.home_progress_time.changed.connect(
             lambda key: self.set("home_progress_time", key)
         )
-        home.add_row(
-            i18n.tr("Progress time labels"), self.home_progress_time
-        )
+        home.add_row(i18n.tr("Progress time labels"), self.home_progress_time)
         self.ui_slots.register("display.placement", place)
         self.ui_slots.register("display.highlights", extra)
         self.ui_slots.register("display.now_playing", home)
