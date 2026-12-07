@@ -862,13 +862,8 @@ class Panel(QWidget):
         self.save_addon_setting(addon_id, key, value)
         if isinstance(control, widgets.ColorCard):
             for choice in self.app.addons.inline_color_choices():
-                if (
-                    choice["addon_id"] == addon_id
-                    and choice["setting"] == key
-                ):
-                    self.select_inline_color(
-                        addon_id, choice["active_setting"]
-                    )
+                if choice["addon_id"] == addon_id and choice["setting"] == key:
+                    self.select_inline_color(addon_id, choice["active_setting"])
                     break
             control.update()
         else:
