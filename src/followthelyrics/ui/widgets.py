@@ -783,7 +783,8 @@ class Equalizer(QWidget):
             for index in range(points):
                 x = 2 + index * (self.width() - 4) / (points - 1)
                 amplitude = (
-                    5.5 * math.sin(t * 3.2 + index * 0.4)
+                    5.5
+                    * math.sin(t * 3.2 + index * 0.4)
                     * (0.65 + 0.35 * math.sin(index * 0.31 + t * 1.7))
                     if self.playing
                     else 0.5 * math.sin(index * 0.32)
@@ -795,11 +796,15 @@ class Equalizer(QWidget):
                     path.lineTo(x, y)
             glow = QColor(accent)
             glow.setAlpha(50)
-            painter.setPen(QPen(glow, 6, Qt.PenStyle.SolidLine,
-                                Qt.PenCapStyle.RoundCap))
+            painter.setPen(
+                QPen(glow, 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+            )
             painter.drawPath(path)
-            painter.setPen(QPen(accent, 2.2, Qt.PenStyle.SolidLine,
-                                Qt.PenCapStyle.RoundCap))
+            painter.setPen(
+                QPen(
+                    accent, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap
+                )
+            )
             painter.drawPath(path)
         else:
             count = 7
@@ -854,7 +859,8 @@ class ProgressView(QWidget):
         width = max(1.0, float(self.width()) - 4)
         fraction = (
             max(0.0, min(1.0, self.elapsed / self.duration))
-            if self.duration > 0 else 0.0
+            if self.duration > 0
+            else 0.0
         )
         accent = QColor(UI["accent"])
         background = QColor("#48ffffff")
@@ -867,12 +873,11 @@ class ProgressView(QWidget):
             for index in range(segments):
                 x = 2 + index * (segment_width + gap)
                 painter.setBrush(
-                    accent if (index + 0.5) / segments <= fraction
+                    accent
+                    if (index + 0.5) / segments <= fraction
                     else background
                 )
-                painter.drawRoundedRect(
-                    QRectF(x, 6, segment_width, 6), 2, 2
-                )
+                painter.drawRoundedRect(QRectF(x, 6, segment_width, 6), 2, 2)
         else:
             thickness = 3.5 if self.style == "minimal" else 6.0
             track = QRectF(2, 6, width, thickness)
