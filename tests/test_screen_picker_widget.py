@@ -31,9 +31,7 @@ def test_addon_can_supply_screen_widget(tmp_path):
         )[-1]
     )
     assert (
-        manager.screen_picker_widget(
-            ["screen-1"], "original", selected.append
-        )
+        manager.screen_picker_widget(["screen-1"], "original", selected.append)
         is control
     )
     assert seen == [(["screen-1"], "original")]
