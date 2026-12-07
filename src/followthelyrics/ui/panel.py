@@ -1701,12 +1701,13 @@ class Panel(QWidget):
     def screen_key(self, options=None):
         wanted = self.app.cfg.get("screen") or ""
         found = QGuiApplication.screens()
-        if (
-            wanted
-            and wanted not in screens.keys(found)
-            and (options is None or wanted in options)
-        ):
-            return wanted
+        if wanted and wanted not in screens.keys(found):
+            if options is None or wanted in options:
+                return wanted
+            # A visual add-on can save arbitrary multi-screen selections.
+            # Validate them through the generic layout hook, not a prefix.
+            if self.app.addons.screen_layout(found, wanted) is not None:
+                return wanted
         return screens.key_of(found, self.app.overlay.chosen_screen())
 
     def set(self, key, value):
