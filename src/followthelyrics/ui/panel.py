@@ -826,10 +826,14 @@ class Panel(QWidget):
                         text_field,
                     )
                 if placement in self.inline_style_cards:
-                    added = [
-                        card.lay.itemAt(index).widget()
-                        for index in range(before, card.lay.count())
-                    ]
+                    added = []
+                    for index in range(before, card.lay.count()):
+                        item = card.lay.itemAt(index)
+                        if item is None:
+                            continue
+                        widget = item.widget()
+                        if widget is not None:
+                            added.append(widget)
                     self._inline_addon_rows.append((card, added))
         if not getattr(self, "_building", True):
             self.sync_from_cfg()
