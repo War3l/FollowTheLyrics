@@ -828,10 +828,10 @@ class Panel(QWidget):
                 if placement in self.inline_style_cards:
                     added = []
                     for index in range(before, card.lay.count()):
-                        item = card.lay.itemAt(index)
-                        if item is None:
+                        layout_item = card.lay.itemAt(index)
+                        if layout_item is None:
                             continue
-                        widget = item.widget()
+                        widget = layout_item.widget()
                         if widget is not None:
                             added.append(widget)
                     self._inline_addon_rows.append((card, added))
