@@ -752,7 +752,10 @@ class Panel(QWidget):
             values = self.app.addons.get_settings(info.id)
             pages = {}
             for item in definitions:
-                if item.get("hidden") or item.get("placement") == "style.colors":
+                if (
+                    item.get("hidden")
+                    or item.get("placement") == "style.colors"
+                ):
                     continue
                 placement = item.get("placement")
                 page = item.get("page") or "general"
@@ -1917,7 +1920,9 @@ class Panel(QWidget):
             color_key = cfg["color"]
             for choice in self.app.addons.inline_color_choices():
                 if choice["active"]:
-                    color_key = f"addon:{choice['addon_id']}:{choice['setting']}"
+                    color_key = (
+                        f"addon:{choice['addon_id']}:{choice['setting']}"
+                    )
                     break
             self.color_cards.get(
                 color_key, self.color_cards[cfg["color"]]
