@@ -11,7 +11,6 @@ from followthelyrics.addons.ui_slots import UI_SLOT_TYPES
 from followthelyrics.addons.ui_slots import UISlotRegistry
 
 
-
 def make_styling_zip(tmp_path, *, change=None):
     settings = [
         {
