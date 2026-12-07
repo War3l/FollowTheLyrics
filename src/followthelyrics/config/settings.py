@@ -70,9 +70,21 @@ COLORS = {"album": "Couleurs de l'album", "white": "Blanc lumineux"}
 STYLES = {"kinetic": "Cinétique", "karaoke": "Karaoké", "simple": "Simple"}
 TITLE_DROP = {"always": "Toujours", "desktop": "Hors jeu", "never": "Jamais"}
 HOME_VISUALIZER_MODES = {"bars": "Bars", "wave": "Wave", "off": "Off"}
-HOME_VISUALIZER_SPEEDS = {"calm": "Calm", "normal": "Normal", "lively": "Lively"}
-HOME_PROGRESS_STYLES = {"smooth": "Smooth", "minimal": "Minimal", "segments": "Segments"}
-HOME_TIME_DISPLAYS = {"elapsed": "Elapsed / total", "remaining": "Remaining / total", "off": "Hidden"}
+HOME_VISUALIZER_SPEEDS = {
+    "calm": "Calm",
+    "normal": "Normal",
+    "lively": "Lively",
+}
+HOME_PROGRESS_STYLES = {
+    "smooth": "Smooth",
+    "minimal": "Minimal",
+    "segments": "Segments",
+}
+HOME_TIME_DISPLAYS = {
+    "elapsed": "Elapsed / total",
+    "remaining": "Remaining / total",
+    "off": "Hidden",
+}
 LYRIC_SOURCES = {
     "auto": "Automatique",
     "lrclib": "LRCLIB",
