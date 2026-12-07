@@ -947,7 +947,7 @@ class Panel(QWidget):
         if not self.isVisible():
             return
         page = self.nav.key()
-        if page == "home" and self.eq.playing:
+        if page == "home" and self.eq.playing and self.eq.isVisible():
             self.eq.update()
         elif page == "display":
             for c in self.mode_cards.values():
@@ -1264,9 +1264,55 @@ class Panel(QWidget):
                 "Pochette, titre et artiste quelques secondes au début du morceau."
             ),
         )
+        home = Card(
+            i18n.tr("Now Playing appearance"),
+            i18n.tr("Adjust the playback animation and progress on Home."),
+        )
+        self.home_visualizer_picker = widgets.Segmented(
+            translated(settings.HOME_VISUALIZER_MODES)
+        )
+        self.home_visualizer_picker.changed.connect(
+            lambda key: self.set("home_visualizer", key)
+        )
+        home.add_row(
+            i18n.tr("Playback animation"),
+            self.home_visualizer_picker,
+            i18n.tr(
+                "Animated activity indicator. It does not analyse live audio."
+            ),
+        )
+        self.home_visualizer_speed = widgets.Segmented(
+            translated(settings.HOME_VISUALIZER_SPEEDS)
+        )
+        self.home_visualizer_speed.changed.connect(
+            lambda key: self.set("home_visualizer_speed", key)
+        )
+        self.home_speed_row = home.add_row(
+            i18n.tr("Animation speed"),
+            self.home_visualizer_speed,
+        )
+        self.home_progress_style = widgets.Segmented(
+            translated(settings.HOME_PROGRESS_STYLES)
+        )
+        self.home_progress_style.changed.connect(
+            lambda key: self.set("home_progress_style", key)
+        )
+        home.add_row(
+            i18n.tr("Progress appearance"), self.home_progress_style
+        )
+        self.home_progress_time = widgets.Segmented(
+            translated(settings.HOME_TIME_DISPLAYS)
+        )
+        self.home_progress_time.changed.connect(
+            lambda key: self.set("home_progress_time", key)
+        )
+        home.add_row(
+            i18n.tr("Progress time labels"), self.home_progress_time
+        )
         self.ui_slots.register("display.placement", place)
         self.ui_slots.register("display.highlights", extra)
-        return [modes, place, extra]
+        self.ui_slots.register("display.now_playing", home)
+        return [modes, place, extra, home]
 
     def build_style(self):
         self.preview = FontPreview(self.app)
@@ -1964,6 +2010,29 @@ class Panel(QWidget):
             ).setChecked(True)
             self.style_picker.set_value(cfg["style"])
             self.title_drop.set_value(cfg.get("title_drop", "always"))
+            self.home_visualizer_picker.set_value(
+                cfg.get("home_visualizer", "bars")
+            )
+            self.home_visualizer_speed.set_value(
+                cfg.get("home_visualizer_speed", "normal")
+            )
+            self.home_progress_style.set_value(
+                cfg.get("home_progress_style", "smooth")
+            )
+            self.home_progress_time.set_value(
+                cfg.get("home_progress_time", "elapsed")
+            )
+            self.home_speed_row.setEnabled(
+                cfg.get("home_visualizer", "bars") != "off"
+            )
+            self.eq.configure(
+                cfg.get("home_visualizer", "bars"),
+                cfg.get("home_visualizer_speed", "normal"),
+            )
+            self.progress.configure(
+                cfg.get("home_progress_style", "smooth"),
+                cfg.get("home_progress_time", "elapsed"),
+            )
             self.style_row.setEnabled(cfg["mode"] != "typewriter")
             self.style_picker.setEnabled(cfg["mode"] != "typewriter")
             self.size_slider.setValue(round(cfg["scale"] * 100))
