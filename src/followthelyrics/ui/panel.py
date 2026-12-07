@@ -831,9 +831,9 @@ class Panel(QWidget):
                         layout_item = card.lay.itemAt(index)
                         if layout_item is None:
                             continue
-                        widget = layout_item.widget()
-                        if widget is not None:
-                            added.append(widget)
+                        layout_widget = layout_item.widget()
+                        if layout_widget is not None:
+                            added.append(layout_widget)
                     self._inline_addon_rows.append((card, added))
         if not getattr(self, "_building", True):
             self.sync_from_cfg()
