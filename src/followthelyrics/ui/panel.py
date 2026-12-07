@@ -299,6 +299,14 @@ FRAME_EDGE = 6
 
 
 class Panel(QWidget):
+    _inline_addon_rows: list[tuple[Card, list[QWidget]]]
+    _inline_addon_widgets: list[widgets.ColorCard]
+    inline_style_cards: dict[str, Card]
+    inline_style_row_counts: dict[str, int]
+    native_color_row: QHBoxLayout
+    native_colors_card: Card
+    color_cards: dict[str, widgets.ColorCard]
+
     def __init__(self, app):
         super().__init__()
         self.app = app
