@@ -192,6 +192,7 @@ Include the `settings` array inside your existing `manifest.json`. These entries
 | --- | --- |
 | `display.placement` | Display → Placement and size |
 | `display.highlights` | Display → Highlights |
+| `display.now_playing` | Display → Now Playing appearance |
 | `style.colors` | Style → Text colours (special native colour card; see below) |
 | `style.animation` | Style → Animation |
 | `style.font` | Style → Font |
