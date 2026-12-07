@@ -2,6 +2,7 @@ import logging
 import math
 import time
 from typing import TYPE_CHECKING
+from typing import ClassVar
 
 from PyQt6.QtCore import QEasingCurve
 from PyQt6.QtCore import QPointF
@@ -750,7 +751,11 @@ class CoverView(QWidget):
 class Equalizer(QWidget):
     """Small playback animation, not an audio-reactive spectrum."""
 
-    SPEEDS = {"calm": 0.6, "normal": 1.0, "lively": 1.6}
+    SPEEDS: ClassVar[dict[str, float]] = {
+        "calm": 0.6,
+        "normal": 1.0,
+        "lively": 1.6,
+    }
 
     def __init__(self, parent=None):
         super().__init__(parent)
