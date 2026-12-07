@@ -33,7 +33,7 @@ def test_home_progress_modes_render(app, style, time_display):
     progress.setFixedWidth(480)
     progress.configure(style, time_display)
     progress.set_values(90, 180)
-    assert progress.style == style
+    assert progress.progress_style == style
     assert progress.time_display == time_display
     assert not progress.grab().isNull()
     progress.set_values(0, 0)
