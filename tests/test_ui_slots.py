@@ -4,8 +4,8 @@ import pytest
 
 from followthelyrics.addons.manager import AddonError
 from followthelyrics.addons.manager import AddonManager
-from followthelyrics.addons.ui_slots import UISlotRegistry
 from followthelyrics.addons.ui_slots import UI_SLOT_TYPES
+from followthelyrics.addons.ui_slots import UISlotRegistry
 
 from test_inline_color_choices import make_styling_zip
 
