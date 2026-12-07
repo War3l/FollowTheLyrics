@@ -5,7 +5,8 @@ manifest; they never receive direct access to the panel's widgets.
 """
 
 from collections.abc import Iterator
-from typing import Generic, TypeVar
+from typing import Generic
+from typing import TypeVar
 
 # The value is the supported control layout.
 # "rows" uses the existing Card.add_row controls.
@@ -32,7 +33,7 @@ UI_SLOT_TYPES = {
 T = TypeVar("T")
 
 
-class UISlotRegistry(Generic[T]):
+class UISlotRegistry(Generic[T]):  # noqa: UP046
     """Per-panel registry of built-in settings sections."""
 
     def __init__(self) -> None:
