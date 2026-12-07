@@ -212,7 +212,8 @@ class AddonManager:
                 raise AddonError("Invalid add-on colour default")
             placement = option.get("placement")
             if placement is not None and (
-                placement not in ("style.colors", "style.animation", "style.font")
+                placement
+                not in ("style.colors", "style.animation", "style.font")
                 or (
                     placement == "style.colors" and kind != "color"
                 )
@@ -349,21 +350,19 @@ class AddonManager:
             try:
                 definitions = self.setting_definitions(info.id)
                 values = self.get_settings(info.id)
-                for item in definitions:
-                    if (
-                        item.get("placement") == "style.colors"
-                        and item.get("active_setting")
-                    ):
-                        choices.append(
-                            {
-                                "addon_id": info.id,
-                                "setting": item["key"],
-                                "active_setting": item["active_setting"],
-                                "label": item.get("label") or info.name,
-                                "value": values[item["key"]],
-                                "active": values[item["active_setting"]],
-                            }
-                        )
+                choices.extend(
+                    {
+                        "addon_id": info.id,
+                        "setting": item["key"],
+                        "active_setting": item["active_setting"],
+                        "label": item.get("label") or info.name,
+                        "value": values[item["key"]],
+                        "active": values[item["active_setting"]],
+                    }
+                    for item in definitions
+                    if item.get("placement") == "style.colors"
+                    and item.get("active_setting")
+                )
             except AddonError:
                 logger.exception("Could not read add-on color choice")
         return choices
