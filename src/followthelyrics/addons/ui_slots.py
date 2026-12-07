@@ -14,6 +14,7 @@ from typing import TypeVar
 UI_SLOT_TYPES = {
     "display.placement": "rows",
     "display.highlights": "rows",
+    "display.now_playing": "rows",
     "style.colors": "colors",
     "style.animation": "rows",
     "style.font": "rows",
