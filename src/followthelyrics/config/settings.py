@@ -69,6 +69,10 @@ POSITIONS = {"left": "Gauche", "center": "Centre", "right": "Droite"}
 COLORS = {"album": "Couleurs de l'album", "white": "Blanc lumineux"}
 STYLES = {"kinetic": "Cinétique", "karaoke": "Karaoké", "simple": "Simple"}
 TITLE_DROP = {"always": "Toujours", "desktop": "Hors jeu", "never": "Jamais"}
+HOME_VISUALIZER_MODES = {"bars": "Bars", "wave": "Wave", "off": "Off"}
+HOME_VISUALIZER_SPEEDS = {"calm": "Calm", "normal": "Normal", "lively": "Lively"}
+HOME_PROGRESS_STYLES = {"smooth": "Smooth", "minimal": "Minimal", "segments": "Segments"}
+HOME_TIME_DISPLAYS = {"elapsed": "Elapsed / total", "remaining": "Remaining / total", "off": "Hidden"}
 LYRIC_SOURCES = {
     "auto": "Automatique",
     "lrclib": "LRCLIB",
@@ -150,6 +154,10 @@ DEFAULTS: dict[str, Any] = {
     "welcomed": False,
     "glass": True,
     "screen": "",
+    "home_visualizer": "bars",
+    "home_visualizer_speed": "normal",
+    "home_progress_style": "smooth",
+    "home_progress_time": "elapsed",
 }
 
 
@@ -176,6 +184,10 @@ def load_config():
         ("color", COLORS),
         ("style", STYLES),
         ("title_drop", TITLE_DROP),
+        ("home_visualizer", HOME_VISUALIZER_MODES),
+        ("home_visualizer_speed", HOME_VISUALIZER_SPEEDS),
+        ("home_progress_style", HOME_PROGRESS_STYLES),
+        ("home_progress_time", HOME_TIME_DISPLAYS),
     ):
         if cfg.get(key) not in allowed:
             cfg[key] = DEFAULTS[key]
