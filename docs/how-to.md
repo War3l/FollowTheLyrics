@@ -159,6 +159,94 @@ Supported `page` values: `display`, `style`, `music`, `games`, and `general`. Om
 
 Use the built-in settings system for ordinary switches and colour choices. Only build custom widgets when the generated controls cannot express the interaction.
 
+### Put settings directly into existing cards (UI Slot Registry)
+
+The merged UI Slot Registry lets add-ons place settings **inside native settings cards** instead of adding a separate add-on card or tab. Use the optional `placement` property on each setting:
+
+```json
+{
+  "settings": [
+    {
+      "key": "enable_effect",
+      "label": "Enable my effect",
+      "type": "boolean",
+      "default": false,
+      "placement": "style.animation"
+    },
+    {
+      "key": "preferred_provider",
+      "label": "Preferred provider",
+      "type": "text",
+      "default": "",
+      "placement": "music.lyrics"
+    }
+  ]
+}
+```
+
+Include the `settings` array inside your existing `manifest.json`. These entries are **additional rows inside the existing Animation and Lyrics cards**, not new pages. The application creates the native controls; your add-on responds to updates through `on_settings_changed(settings)`.
+
+**Available placements in the merged core API:**
+
+| Placement | Existing settings card |
+| --- | --- |
+| `display.placement` | Display → Placement and size |
+| `display.highlights` | Display → Highlights |
+| `style.colors` | Style → Text colours (special native colour card; see below) |
+| `style.animation` | Style → Animation |
+| `style.font` | Style → Font |
+| `music.sources` | Music → Listened-to apps |
+| `music.web` | Music → Music websites |
+| `music.lyrics` | Music → Lyrics |
+| `games.current` | Games → Detected game |
+| `games.setup` | Games → Add a game |
+| `games.tips` | Games → Fullscreen advice |
+| `general.startup` | General → Startup, where available |
+| `general.language` | General → Language |
+| `general.installation` | General → Installation, where available |
+| `general.updates` | General → Updates |
+| `general.about` | General → About |
+
+All slots except `style.colors` accept `boolean`, `text`, and `color` definitions and display them as native settings rows. A `color` setting in an ordinary row displays the standard colour picker control, **not** a selectable colour card.
+
+#### Add an actual native lyric colour option
+
+The `style.colors` slot is different: it adds a **third selectable colour card** beside the built-in Album Colours and Luminous White options. It must reference a separate boolean setting via `active_setting`:
+
+```json
+{
+  "settings": [
+    {
+      "key": "custom_color",
+      "type": "color",
+      "label": "Custom colour",
+      "default": "#B77BFF",
+      "placement": "style.colors",
+      "active_setting": "use_custom_color"
+    },
+    {
+      "key": "use_custom_color",
+      "type": "boolean",
+      "default": false,
+      "hidden": true
+    }
+  ]
+}
+```
+
+The `active_setting` value must match a boolean setting key in the **same manifest**. With `hidden: true`, the activation flag is stored without showing an extra toggle. The core handles choosing between the native colour cards and the add-on's card, and provides a colour-picker button. Your add-on must still implement the rendering change, for example in `on_text_style(brush, glow)`; merely declaring the setting does not repaint the lyrics.
+
+#### Behaviour and compatibility
+
+- **Without `placement`:** `page` still puts settings in a separate add-on card on the requested page. Existing manifests continue to work.
+- **With `placement`:** the setting is inserted into the specified native card. An invalid or unsupported slot causes **manifest validation to fail**; it does not silently fall back.
+- **Conditional sections:** `general.startup` and `general.installation` may not be present on every platform or installation. In that case the stored setting remains available to the add-on but its control is not displayed.
+- **Lifecycle:** when an add-on is disabled or settings are refreshed, the core removes and rebuilds its injected controls. Do not retain references to their Qt widgets.
+- **Scope:** this is a declarative setting API, **not** arbitrary Qt-widget injection or permission to replace existing built-in controls.
+- **Version support:** these placements require a build that includes the merged UI Slot Registry (core PR #13). Older builds may reject the `placement` field or lack the target sections. Specify your minimum compatible FollowTheLyrics version or commit when distributing the add-on.
+
+For implementation details, see [the UI Slot Registry reference](addon-ui-slots.md). Use the stable placement names above; arbitrary strings are not accepted.
+
 ## 4. Add widgets to the Home page
 
 Implement `home_widget(ui)`. Return a PyQt6 widget or `None`. The app calls it when building the Home page.
@@ -343,7 +431,7 @@ Supported feature names are `sidebar`, `header`, `labels`, `track`, `lyrics`, `q
 | `integration` | For `game` | Must match a built-in supported integration ID |
 | `author` | Recommended | GitHub login |
 | `description` | Recommended | Plain-language purpose |
-| `settings` | No | Up to 30 `text`, `boolean` or `color` controls |
+| `settings` | No | Up to 30 `text`, `boolean` or `color` controls; optional `placement` targets a native UI slot (section 3) |
 | `tab` | No | Localised title and hint; requires `tab_widgets` |
 | `theme_*` | No | Theme-only metadata, see section 8 |
 | `listing` | No | Catalogue/display metadata used by bundled add-ons; do not confuse it with runtime API |
@@ -376,7 +464,8 @@ The catalogue downloader pins a SHA-256 checksum. **Never overwrite an existing 
 | --- | --- |
 | `ZIP must contain manifest.json at its root` | Remove the extra outer folder in the ZIP |
 | Add-on won't install | Verify ID, API version, manifest fields, entry file, and archive paths |
-| Settings never appear | Check allowed `type`, `page`, defaults, and unique setting keys |
+| Settings never appear | Check allowed `type`, `page`, defaults, unique setting keys and supported `placement`; some native slots exist only on certain platforms |
+| Native colour card is missing | Use `placement: "style.colors"` on a `color` setting with a valid boolean `active_setting`; check the core build supports UI slots |
 | Custom tab is missing | Provide both manifest `tab` and `tab_widgets(ui)` |
 | Theme only partially applies | Confirm you're using a build with section QSS support and matching setting keys |
 | Theme toggles don't affect a component | Ensure its QSS is in the correct mapped section; avoid broad, global QSS rules |
@@ -389,7 +478,8 @@ For exact behaviour, check the installed application's source:
 
 - [Add-on manager and API](https://github.com/ValleryJS/FollowTheLyrics-dev/blob/main/src/followthelyrics/addons/manager.py)
 - [Panel and theme integration](https://github.com/ValleryJS/FollowTheLyrics-dev/blob/main/src/followthelyrics/ui/panel.py)
+- [UI Slot Registry implementation](https://github.com/ValleryJS/FollowTheLyrics-dev/blob/main/src/followthelyrics/addons/ui_slots.py)
 - [Bundled add-on examples](https://github.com/ValleryJS/FollowTheLyrics-dev/tree/main/addons)
 - [War3l's original how-to](https://github.com/War3l/FollowTheLyrics-Addons/blob/main/how-to.md)
 
-The extension points documented here reflect the development source inspected on **6 December 2026**. They should be checked again before this guide replaces the official catalogue documentation.
+The extension points documented here reflect the development source inspected on **7 December 2026**, including the merged UI Slot Registry. Verify feature availability in the actual FollowTheLyrics build you support before publishing an add-on.
