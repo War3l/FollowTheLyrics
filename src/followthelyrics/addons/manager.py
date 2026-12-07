@@ -214,9 +214,7 @@ class AddonManager:
             if placement is not None and (
                 placement
                 not in ("style.colors", "style.animation", "style.font")
-                or (
-                    placement == "style.colors" and kind != "color"
-                )
+                or (placement == "style.colors" and kind != "color")
             ):
                 raise AddonError("Invalid add-on setting placement")
             if option.get("hidden", False) not in (True, False):
