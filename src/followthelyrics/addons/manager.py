@@ -215,8 +215,7 @@ class AddonManager:
             if placement is not None and (
                 placement not in UI_SLOT_TYPES
                 or (
-                    UI_SLOT_TYPES.get(placement) == "colors"
-                    and kind != "color"
+                    UI_SLOT_TYPES.get(placement) == "colors" and kind != "color"
                 )
             ):
                 raise AddonError("Invalid add-on setting placement")
