@@ -14,6 +14,7 @@ from types import ModuleType
 
 from PyQt6.QtCore import QRect
 from PyQt6.QtGui import QBrush
+from PyQt6.QtWidgets import QWidget
 
 from followthelyrics.addons.catalogue import INTEGRATIONS
 from followthelyrics.addons.catalogue import LOGIN_RE
@@ -623,6 +624,31 @@ class AddonManager:
                         "Add-on %s failed loading screen choices", addon_id
                     )
         return choices
+
+    def screen_picker_widget(self, screens: list, selected: str, on_select):
+        """Let an enabled add-on provide an optional visual screen selector.
+
+        The callback receives the available screens, saved selection, and a
+        callback accepting a screen-choice key. Returning None retains the
+        application's built-in picker.
+        """
+        for addon_id, module in list(self.modules.items()):
+            factory = getattr(module, "screen_picker_widget", None)
+            if not callable(factory):
+                continue
+            try:
+                control = factory(screens, selected, on_select)
+                if control is None:
+                    continue
+                if not isinstance(control, QWidget):
+                    raise ValueError("Screen picker must be a QWidget")
+                return control
+            except Exception as exc:
+                self.errors[addon_id] = str(exc)
+                logger.exception(
+                    "Add-on %s failed creating screen picker", addon_id
+                )
+        return None
 
     def screen_layout(self, screens: list, selection: str):
         for addon_id, module in list(self.modules.items()):

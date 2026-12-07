@@ -1678,12 +1678,18 @@ class Panel(QWidget):
     def refresh_screens(self):
         found = QGuiApplication.screens()
         options = self.app.addons.screen_choices(screens.choices(found), found)
+        selected = self.screen_key(options)
         if self.screen_pick is not None:
             self.screen_pick.setParent(None)
             self.screen_pick.deleteLater()
-        self.screen_pick = widgets.Segmented(options)
-        self.screen_pick.set_value(self.screen_key(options))
-        self.screen_pick.changed.connect(lambda k: self.set("screen", k))
+        picker = self.app.addons.screen_picker_widget(
+            found, selected, lambda key: self.set("screen", key)
+        )
+        if picker is None:
+            picker = widgets.Segmented(options)
+            picker.set_value(selected)
+            picker.changed.connect(lambda key: self.set("screen", key))
+        self.screen_pick = picker
         box = self.screen_box.layout()
         if box is not None:
             box.addWidget(self.screen_pick)
@@ -1695,12 +1701,13 @@ class Panel(QWidget):
     def screen_key(self, options=None):
         wanted = self.app.cfg.get("screen") or ""
         found = QGuiApplication.screens()
-        if (
-            wanted
-            and wanted not in screens.keys(found)
-            and (options is None or wanted in options)
-        ):
-            return wanted
+        if wanted and wanted not in screens.keys(found):
+            if options is None or wanted in options:
+                return wanted
+            # A visual add-on can save arbitrary multi-screen selections.
+            # Validate them through the generic layout hook, not a prefix.
+            if self.app.addons.screen_layout(found, wanted) is not None:
+                return wanted
         return screens.key_of(found, self.app.overlay.chosen_screen())
 
     def set(self, key, value):
@@ -1731,7 +1738,9 @@ class Panel(QWidget):
             self.style_picker.setEnabled(cfg["mode"] != "typewriter")
             self.size_slider.setValue(round(cfg["scale"] * 100))
             self.size_lbl.setText(f"{self.size_slider.value()} %")
-            if self.screen_pick is not None:
+            if self.screen_pick is not None and hasattr(
+                self.screen_pick, "set_value"
+            ):
                 self.screen_pick.set_value(self.screen_key())
             for k, t in self.opt.items():
                 t.setChecked(bool(cfg.get(k, True)))
