@@ -341,7 +341,7 @@ class AddonManager:
 
     def inline_color_choices(self) -> list[dict]:
         """Manifest-defined lyric colour choices for the native Style card."""
-        choices = []
+        choices: list[dict] = []
         for info in self.list_addons():
             if info.kind != "ftl" or not info.enabled:
                 continue
