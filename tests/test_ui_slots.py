@@ -1,12 +1,58 @@
 """Registry and manifest tests for native add-on settings slots."""
 
+import json
+import zipfile
+
 import pytest
 
 from followthelyrics.addons.manager import AddonError
 from followthelyrics.addons.manager import AddonManager
 from followthelyrics.addons.ui_slots import UI_SLOT_TYPES
 from followthelyrics.addons.ui_slots import UISlotRegistry
-from test_inline_color_choices import make_styling_zip
+
+
+
+def make_styling_zip(tmp_path, *, change=None):
+    settings = [
+        {
+            "key": "custom_color",
+            "type": "color",
+            "label": "Custom colour",
+            "default": "#abcdef",
+            "page": "style",
+            "placement": "style.colors",
+            "active_setting": "use_custom_color",
+        },
+        {
+            "key": "use_custom_color",
+            "type": "boolean",
+            "default": False,
+            "hidden": True,
+        },
+        {
+            "key": "glow",
+            "type": "boolean",
+            "default": True,
+            "page": "style",
+            "placement": "style.animation",
+        },
+    ]
+    if change:
+        change(settings)
+    manifest = {
+        "id": "test-colors",
+        "name": "Custom colors",
+        "version": "1.0.0",
+        "type": "ftl",
+        "api_version": 1,
+        "entry": "addon.py",
+        "settings": settings,
+    }
+    filename = tmp_path / "addon.zip"
+    with zipfile.ZipFile(filename, "w") as archive:
+        archive.writestr("manifest.json", json.dumps(manifest))
+        archive.writestr("addon.py", "def on_enable(api): pass\n")
+    return filename
 
 
 def test_slot_registry_rejects_unknown_and_duplicate_targets():
