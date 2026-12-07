@@ -210,7 +210,26 @@ class AddonManager:
                 or not re.fullmatch(r"#[0-9a-fA-F]{6}", default)
             ):
                 raise AddonError("Invalid add-on colour default")
+            placement = option.get("placement")
+            if placement is not None and (
+                placement not in ("style.colors", "style.animation", "style.font")
+                or (
+                    placement == "style.colors" and kind != "color"
+                )
+            ):
+                raise AddonError("Invalid add-on setting placement")
+            if option.get("hidden", False) not in (True, False):
+                raise AddonError("Invalid hidden add-on setting")
             keys.add(key)
+        for option in options:
+            active_key = option.get("active_setting")
+            if active_key is None:
+                continue
+            if option.get("placement") != "style.colors" or not any(
+                other["key"] == active_key and other["type"] == "boolean"
+                for other in options
+            ):
+                raise AddonError("Invalid colour choice activation setting")
         if data.get("theme_layout", "default") not in ("default", "sidebar"):
             raise AddonError("Unsupported theme layout")
         theme_accent = data.get("theme_accent")
@@ -320,6 +339,34 @@ class AddonManager:
 
     def setting_definitions(self, addon_id: str) -> list[dict]:
         return list(self._installed_manifest(addon_id).get("settings", []))
+
+    def inline_color_choices(self) -> list[dict]:
+        """Manifest-defined lyric colour choices for the native Style card."""
+        choices = []
+        for info in self.list_addons():
+            if info.kind != "ftl" or not info.enabled:
+                continue
+            try:
+                definitions = self.setting_definitions(info.id)
+                values = self.get_settings(info.id)
+                for item in definitions:
+                    if (
+                        item.get("placement") == "style.colors"
+                        and item.get("active_setting")
+                    ):
+                        choices.append(
+                            {
+                                "addon_id": info.id,
+                                "setting": item["key"],
+                                "active_setting": item["active_setting"],
+                                "label": item.get("label") or info.name,
+                                "value": values[item["key"]],
+                                "active": values[item["active_setting"]],
+                            }
+                        )
+            except AddonError:
+                logger.exception("Could not read add-on color choice")
+        return choices
 
     def get_settings(self, addon_id: str) -> dict:
         definitions = self.setting_definitions(addon_id)
