@@ -1678,12 +1678,18 @@ class Panel(QWidget):
     def refresh_screens(self):
         found = QGuiApplication.screens()
         options = self.app.addons.screen_choices(screens.choices(found), found)
+        selected = self.screen_key(options)
         if self.screen_pick is not None:
             self.screen_pick.setParent(None)
             self.screen_pick.deleteLater()
-        self.screen_pick = widgets.Segmented(options)
-        self.screen_pick.set_value(self.screen_key(options))
-        self.screen_pick.changed.connect(lambda k: self.set("screen", k))
+        picker = self.app.addons.screen_picker_widget(
+            found, selected, lambda key: self.set("screen", key)
+        )
+        if picker is None:
+            picker = widgets.Segmented(options)
+            picker.set_value(selected)
+            picker.changed.connect(lambda key: self.set("screen", key))
+        self.screen_pick = picker
         box = self.screen_box.layout()
         if box is not None:
             box.addWidget(self.screen_pick)
@@ -1731,7 +1737,9 @@ class Panel(QWidget):
             self.style_picker.setEnabled(cfg["mode"] != "typewriter")
             self.size_slider.setValue(round(cfg["scale"] * 100))
             self.size_lbl.setText(f"{self.size_slider.value()} %")
-            if self.screen_pick is not None:
+            if self.screen_pick is not None and hasattr(
+                self.screen_pick, "set_value"
+            ):
                 self.screen_pick.set_value(self.screen_key())
             for k, t in self.opt.items():
                 t.setChecked(bool(cfg.get(k, True)))
