@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import QWidget
 
 from followthelyrics.addons.catalogue import INTEGRATIONS
 from followthelyrics.addons.catalogue import LOGIN_RE
+from followthelyrics.addons.ui_slots import UI_SLOT_TYPES
 
 logger = logging.getLogger(__name__)
 ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{1,63}\Z")
@@ -212,9 +213,8 @@ class AddonManager:
                 raise AddonError("Invalid add-on colour default")
             placement = option.get("placement")
             if placement is not None and (
-                placement
-                not in ("style.colors", "style.animation", "style.font")
-                or (placement == "style.colors" and kind != "color")
+                placement not in UI_SLOT_TYPES
+                or (UI_SLOT_TYPES.get(placement) == "colors" and kind != "color")
             ):
                 raise AddonError("Invalid add-on setting placement")
             if option.get("hidden", False) not in (True, False):
