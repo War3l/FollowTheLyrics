@@ -44,6 +44,7 @@ from PyQt6.QtWidgets import QWidget
 from followthelyrics import i18n
 from followthelyrics import version
 from followthelyrics.addons.manager import localized
+from followthelyrics.addons.ui_slots import UISlotRegistry
 from followthelyrics.config import settings
 from followthelyrics.desktop import ports
 from followthelyrics.overlay import screens
@@ -301,8 +302,8 @@ FRAME_EDGE = 6
 class Panel(QWidget):
     _inline_addon_rows: list[tuple[Card, list[QWidget]]]
     _inline_addon_widgets: list[widgets.ColorCard]
-    inline_style_cards: dict[str, Card]
-    inline_style_row_counts: dict[str, int]
+    ui_slots: UISlotRegistry[Card]
+    inline_slot_row_counts: dict[str, int]
     native_color_row: QHBoxLayout
     native_colors_card: Card
     color_cards: dict[str, widgets.ColorCard]
@@ -403,6 +404,7 @@ class Panel(QWidget):
         self.pages = {}
         self.cyber = None
         self.addons = addons_page.AddonsPage(app, Card, button, hbox)
+        self.ui_slots: UISlotRegistry[Card] = UISlotRegistry()
         builders = [
             ("home", self.build_home),
             ("display", self.build_display),
@@ -424,6 +426,9 @@ class Panel(QWidget):
             self.pages[key] = self.make_page(builder())
             self.stack.addWidget(self.pages[key])
         main.addWidget(self.stack, 1)
+        self.inline_slot_row_counts = {
+            slot: card.rows for slot, card in self.ui_slots.entries()
+        }
         self._addon_cards = []
         self.refresh_addon_settings()
 
@@ -707,8 +712,10 @@ class Panel(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
         self._inline_addon_rows.clear()
-        for name, count in self.inline_style_row_counts.items():
-            self.inline_style_cards[name].rows = count
+        for name, count in self.inline_slot_row_counts.items():
+            card = self.ui_slots.get(name)
+            if card is not None:
+                card.rows = count
         for widget in self._inline_addon_widgets:
             self.native_color_row.removeWidget(widget)
             self.color_group.removeButton(widget)
@@ -767,8 +774,11 @@ class Panel(QWidget):
                     continue
                 placement = item.get("placement")
                 page = item.get("page") or "general"
-                if placement in self.inline_style_cards:
-                    card = self.inline_style_cards[placement]
+                if placement is not None:
+                    slot_card = self.ui_slots.get(placement)
+                    if slot_card is None:
+                        continue
+                    card = slot_card
                 else:
                     if page not in self.pages:
                         continue
@@ -825,7 +835,7 @@ class Panel(QWidget):
                         localized(item.get("label"), i18n.language()) or key,
                         text_field,
                     )
-                if placement in self.inline_style_cards:
+                if placement is not None:
                     added = []
                     for index in range(before, card.lay.count()):
                         layout_item = card.lay.itemAt(index)
@@ -1254,6 +1264,8 @@ class Panel(QWidget):
                 "Pochette, titre et artiste quelques secondes au début du morceau."
             ),
         )
+        self.ui_slots.register("display.placement", place)
+        self.ui_slots.register("display.highlights", extra)
         return [modes, place, extra]
 
     def build_style(self):
@@ -1342,13 +1354,9 @@ class Panel(QWidget):
         self.populate_fonts()
         self.font_list.currentItemChanged.connect(self.on_font)
         fonts.add(self.font_list)
-        self.inline_style_cards = {
-            "style.animation": motion,
-            "style.font": fonts,
-        }
-        self.inline_style_row_counts = {
-            name: card.rows for name, card in self.inline_style_cards.items()
-        }
+        self.ui_slots.register("style.colors", colors)
+        self.ui_slots.register("style.animation", motion)
+        self.ui_slots.register("style.font", fonts)
         return [self.preview, colors, motion, fonts]
 
     def build_music(self):
@@ -1477,6 +1485,9 @@ class Panel(QWidget):
         )
         for key, t in self.opt.items():
             t.toggled.connect(lambda v, k=key: self.set(k, bool(v)))
+        self.ui_slots.register("music.sources", src)
+        self.ui_slots.register("music.web", web)
+        self.ui_slots.register("music.lyrics", lyr)
         return [src, web, lyr]
 
     def refresh_web(self):
@@ -1617,6 +1628,9 @@ class Panel(QWidget):
         t.setProperty("role", "hint")
         t.setWordWrap(True)
         tip.add(t)
+        self.ui_slots.register("games.current", cur)
+        self.ui_slots.register("games.setup", how)
+        self.ui_slots.register("games.tips", tip)
         return [cur, self.fs_warn2, how, tip]
 
     def build_keys(self):
@@ -1738,12 +1752,14 @@ class Panel(QWidget):
                 ),
             )
             cards.append(start)
+            self.ui_slots.register("general.startup", start)
         lang = Card(i18n.tr("Langue"))
         self.language = widgets.Segmented(dict(i18n.LANGUAGES), flags=True)
         self.language.set_value(i18n.language())
         self.language.changed.connect(self.app.set_language)
         lang.add_row(i18n.tr("Langue de l'appli"), self.language)
         cards.append(lang)
+        self.ui_slots.register("general.language", lang)
         installation = self.app.installation
         if settings.FROZEN and installation is not None:
             setup = Card(i18n.tr("Installation"))
@@ -1770,6 +1786,7 @@ class Panel(QWidget):
                     ),
                 )
             cards.append(setup)
+            self.ui_slots.register("general.installation", setup)
 
         upd = Card(i18n.tr("Mises à jour"))
         self.check_btn = button(i18n.tr("Rechercher une mise à jour"))
@@ -1801,6 +1818,8 @@ class Panel(QWidget):
                 "libre. Créé par War3l."
             ),
         )
+        self.ui_slots.register("general.updates", upd)
+        self.ui_slots.register("general.about", about)
         return [*cards, upd, about]
 
     def populate_fonts(self):
