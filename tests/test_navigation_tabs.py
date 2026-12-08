@@ -2,6 +2,7 @@
 
 from PyQt6.QtGui import QFont
 
+from followthelyrics.config import settings
 from followthelyrics.ui import panel
 from followthelyrics.ui import widgets
 
@@ -26,10 +27,24 @@ def test_empty_addon_tabs_preserve_core_navigation():
     assert panel.main_pages_with_addons([]) == panel.PAGES
 
 
+def test_modern_ui_is_opt_in():
+    assert settings.DEFAULTS["modern_ui"] is False
+
+
 def test_native_ui_fonts_request_antialiasing():
-    font = widgets.ui_font(14, QFont.Weight.Medium)
-    assert font.styleStrategy() == QFont.StyleStrategy.PreferAntialias
-    assert font.hintingPreference() == (
-        QFont.HintingPreference.PreferVerticalHinting
-    )
-    assert font.pixelSize() == 14
+    previous = widgets.modern_ui_enabled()
+    try:
+        widgets.set_modern_ui(False)
+        classic = widgets.ui_font(14, QFont.Weight.Medium)
+        assert classic.hintingPreference() == (
+            QFont.HintingPreference.PreferDefaultHinting
+        )
+        widgets.set_modern_ui(True)
+        font = widgets.ui_font(14, QFont.Weight.Medium)
+        assert font.styleStrategy() == QFont.StyleStrategy.PreferAntialias
+        assert font.hintingPreference() == (
+            QFont.HintingPreference.PreferVerticalHinting
+        )
+        assert font.pixelSize() == 14
+    finally:
+        widgets.set_modern_ui(previous)

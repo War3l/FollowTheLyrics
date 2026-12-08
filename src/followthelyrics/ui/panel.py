@@ -587,6 +587,7 @@ class Panel(QWidget):
 
     def build_topbar(self):
         bar = QWidget()
+        modern = widgets.modern_ui_enabled()
         grid = QGridLayout(bar)
         grid.setContentsMargins(0, 0, 14, 0)
         grid.setHorizontalSpacing(12)
@@ -604,17 +605,17 @@ class Panel(QWidget):
         left_lay.addStretch(1)
         self.version = version.current()
 
-        center = widgets.NavSurface(bar)
+        center = widgets.NavSurface(bar) if modern else QWidget(bar)
         self.nav_surface = center
         center_lay = QHBoxLayout(center)
-        center_lay.setContentsMargins(4, 1, 4, 1)
+        center_lay.setContentsMargins(*((4, 1, 4, 1) if modern else (0, 0, 0, 0))
         center_lay.setSpacing(0)
         self.nav = widgets.TopNav(
             [
                 (k, i18n.tr(label), icon)
                 for k, label, icon, _t, _h in self.main_pages
             ],
-            spacious=True,
+            spacious=modern,
         )
         self.nav.changed.connect(self.go_main)
         self.nav.scroll_requested.connect(self.wheel_main_nav)
@@ -687,10 +688,18 @@ class Panel(QWidget):
                 right_lay.addWidget(control)
                 self.window_buttons[kind] = control
 
-        grid.setColumnStretch(1, 1)
-        grid.addWidget(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
-        grid.addWidget(center, 0, 1)
-        grid.addWidget(right, 0, 2, Qt.AlignmentFlag.AlignRight)
+        if modern:
+            grid.setColumnStretch(1, 1)
+            grid.addWidget(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
+            grid.addWidget(center, 0, 1)
+            grid.addWidget(right, 0, 2, Qt.AlignmentFlag.AlignRight)
+        else:
+            center.setMaximumWidth(self.nav.width())
+            grid.setColumnStretch(1, 1)
+            grid.setColumnStretch(3, 1)
+            grid.addWidget(left, 0, 0)
+            grid.addWidget(center, 0, 2)
+            grid.addWidget(right, 0, 4)
         self.topbar = bar
         self.update_nav_arrows()
         return bar
@@ -1015,7 +1024,9 @@ class Panel(QWidget):
             self.nav_forward.setEnabled(False)
             return
         # Use the width without arrow controls to avoid visibility oscillation.
-        available = self.nav_surface.contentsRect().width() - 8
+        available = self.nav_surface.contentsRect().width()
+        if widgets.modern_ui_enabled():
+            available -= 8
         overflow = self.nav.width() > available
         self.nav_back.setVisible(overflow)
         self.nav_forward.setVisible(overflow)
@@ -1941,6 +1952,16 @@ class Panel(QWidget):
         lang.add_row(i18n.tr("Langue de l'appli"), self.language)
         cards.append(lang)
         self.ui_slots.register("general.language", lang)
+        appearance = Card(i18n.tr("Apparence de l’application"))
+        self.modern_ui = widgets.Toggle()
+        self.modern_ui.setChecked(bool(self.app.cfg.get("modern_ui", False)))
+        self.modern_ui.toggled.connect(lambda v: self.set("modern_ui", bool(v)))
+        appearance.add_row(
+            i18n.tr("Interface modernisée"),
+            self.modern_ui,
+            i18n.tr("Navigation modernisée et texte plus net. Redémarrage requis."),
+        )
+        cards.append(appearance)
         installation = self.app.installation
         if settings.FROZEN and installation is not None:
             setup = Card(i18n.tr("Installation"))
@@ -2180,6 +2201,7 @@ class Panel(QWidget):
                 t.setChecked(bool(cfg.get(k, True)))
             self.demo.setChecked(self.app.demo)
             self.autostart.setChecked(self.app.startup.enabled())
+            self.modern_ui.setChecked(bool(cfg.get("modern_ui", False)))
             self.master.setChecked(not self.app.overlay.user_hidden)
             self.master_state.setText(
                 i18n.tr("Affichées")

@@ -59,6 +59,9 @@ class App:
         self.installation = installation_of(self.desktop, self.startup)
         self.quitting = False
         self.cfg = settings.load_config()
+        widgets.set_modern_ui(self.cfg["modern_ui"])
+        if widgets.modern_ui_enabled():
+            self.app.setFont(widgets.ui_font(13))
         i18n.set_language(self.cfg.get("lang", i18n.DEFAULT))
         self.profiles = games.load_profiles()
         self.profiles_mtime = games.profiles_mtime()
@@ -922,7 +925,6 @@ def main():
     desktop.session.set_app_id("FollowTheLyrics.App")
     app = QApplication(sys.argv)
     app.setApplicationName("FollowTheLyrics")
-    app.setFont(widgets.ui_font(13))
     app.setQuitOnLastWindowClosed(False)
     if args.snapshot:
         diagnostics.snapshot(args.snapshot, args.at, args)

@@ -165,6 +165,7 @@ DEFAULTS: dict[str, Any] = {
     "sites_other": False,
     "welcomed": False,
     "glass": True,
+    "modern_ui": False,
     "screen": "",
     "home_visualizer": "bars",
     "home_visualizer_speed": "normal",
@@ -208,6 +209,8 @@ def load_config():
         cfg["offset"] = float(cfg["offset"])
     except (TypeError, ValueError):
         cfg["scale"], cfg["offset"] = 1.0, 0.0
+    if not isinstance(cfg.get("modern_ui"), bool):
+        cfg["modern_ui"] = False
     if not isinstance(cfg.get("screen"), str):
         cfg["screen"] = ""
     for old in ("theme",):

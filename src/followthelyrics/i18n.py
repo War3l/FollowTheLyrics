@@ -1043,6 +1043,27 @@ TEXTS: dict[str, tuple[str, str, str, str, str]] = {
         "Язык",
         "言語",
     ),
+    "Apparence de l’application": (
+        "Application appearance",
+        "Apariencia de la aplicación",
+        "应用外观",
+        "Внешний вид приложения",
+        "アプリの外観",
+    ),
+    "Interface modernisée": (
+        "Modernized interface",
+        "Interfaz modernizada",
+        "现代化界面",
+        "Современный интерфейс",
+        "モダンなインターフェース",
+    ),
+    "Navigation modernisée et texte plus net. Redémarrage requis.": (
+        "Modern navigation and sharper text. Restart required.",
+        "Navegación moderna y texto más nítido. Requiere reinicio.",
+        "现代化导航和更清晰的文本。需要重启。",
+        "Современная навигация и более чёткий текст. Требуется перезапуск.",
+        "モダンなナビゲーションと鮮明な文字。再起動が必要です。",
+    ),
     "Langue de l'appli": (
         "App language",
         "Idioma de la app",
