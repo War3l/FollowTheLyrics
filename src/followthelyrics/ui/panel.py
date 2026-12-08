@@ -36,6 +36,7 @@ from PyQt6.QtWidgets import QListWidgetItem
 from PyQt6.QtWidgets import QMessageBox
 from PyQt6.QtWidgets import QPushButton
 from PyQt6.QtWidgets import QScrollArea
+from PyQt6.QtWidgets import QSizePolicy
 from PyQt6.QtWidgets import QSlider
 from PyQt6.QtWidgets import QStackedWidget
 from PyQt6.QtWidgets import QVBoxLayout
@@ -141,6 +142,14 @@ CYBER_PAGE = (
     settings.CYBER_NAME if settings.CYBER else "Cyber 2077",
     "Le mod Cyberpunk, réglé d'ici pendant que tu joues.",
 )
+
+
+def main_pages_with_addons(addon_tabs):
+    """Build the primary navigation from enabled tab-providing add-ons."""
+    return list(PAGES) + [
+        (f"addon-{addon_id}", title, "music", title, hint)
+        for addon_id, title, hint in addon_tabs
+    ]
 
 
 class FontPreview(QWidget):
@@ -335,11 +344,8 @@ class Panel(QWidget):
         if app.cyber is not None:
             self.sub_list.append(CYBER_PAGE)
         self.addon_tabs = app.addons.tabs(i18n.language())
-        for addon_id, title, hint in self.addon_tabs:
-            self.sub_list.append(
-                (f"addon-{addon_id}", title, "sliders", title, hint)
-            )
-        self.page_list = list(PAGES) + self.sub_list[1:]
+        self.main_pages = main_pages_with_addons(self.addon_tabs)
+        self.page_list = self.main_pages + self.sub_list[1:]
         self.current = "home"
         self.last_sub = "addons"
         outer = QHBoxLayout(self)
@@ -466,7 +472,7 @@ class Panel(QWidget):
         lay.addWidget(edition)
         lay.addSpacing(25)
         self.theme_sidebar_buttons = {}
-        for key, raw_label, icon_name, _title, _hint in PAGES:
+        for key, raw_label, icon_name, _title, _hint in self.main_pages:
             control = QPushButton(i18n.tr(raw_label))
             pic = QPixmap(24, 24)
             pic.fill(Qt.GlobalColor.transparent)
@@ -540,7 +546,9 @@ class Panel(QWidget):
                 lyric_margin,
                 12 if lyric_margin else 0,
             )
-        self.nav.setVisible(not sidebar)
+        self.nav_scroll.setVisible(not sidebar)
+        self.nav_back.setVisible(not sidebar)
+        self.nav_forward.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
         self.theme_header.setVisible(self.app.addons.theme_feature("header"))
         self.theme_header_rule.setVisible(
@@ -590,11 +598,47 @@ class Panel(QWidget):
         self.version = version.current()
         lay.addStretch(1)
         self.nav = widgets.TopNav(
-            [(k, i18n.tr(label), icon) for k, label, icon, _t, _h in PAGES]
+            [
+                (k, i18n.tr(label), icon)
+                for k, label, icon, _t, _h in self.main_pages
+            ]
         )
         self.nav.changed.connect(self.go_main)
-        lay.addWidget(self.nav)
-        lay.addStretch(1)
+        self.nav_scroll = QScrollArea()
+        self.nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.nav_scroll.setWidgetResizable(False)
+        self.nav_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.nav_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.nav_scroll.setFixedHeight(self.nav.H + 2)
+        self.nav_scroll.setMinimumWidth(200)
+        self.nav_scroll.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.nav_scroll.setWidget(self.nav)
+        self.nav_back = button("<")
+        self.nav_forward = button(">")
+        for arrow in (self.nav_back, self.nav_forward):
+            arrow.setFixedSize(24, 34)
+        self.nav_back.setToolTip(i18n.tr("Previous tabs"))
+        self.nav_forward.setToolTip(i18n.tr("Next tabs"))
+        self.nav_back.clicked.connect(lambda: self.scroll_main_nav(-1))
+        self.nav_forward.clicked.connect(lambda: self.scroll_main_nav(1))
+        lay.addWidget(self.nav_back)
+        lay.addWidget(self.nav_scroll, 1)
+        lay.addWidget(self.nav_forward)
+        nav_bar = self.nav_scroll.horizontalScrollBar()
+        if nav_bar is not None:
+            nav_bar.rangeChanged.connect(
+                lambda _minimum, _maximum: self.update_nav_arrows()
+            )
+            nav_bar.valueChanged.connect(
+                lambda _value: self.update_nav_arrows()
+            )
+        self.update_nav_arrows()
         self.mini = widgets.MiniPlayer()
         self.mini.clicked.connect(lambda: self.nav.select("home"))
         lay.addWidget(self.mini)
@@ -900,6 +944,36 @@ class Panel(QWidget):
             logger.exception("Could not save add-on setting")
             QMessageBox.warning(self, i18n.tr("Add-ons"), str(exc))
 
+    def scroll_main_nav(self, direction):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        if scrollbar is not None:
+            scrollbar.setValue(scrollbar.value() + direction * 180)
+
+    def update_nav_arrows(self):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        if scrollbar is None:
+            self.nav_back.setEnabled(False)
+            self.nav_forward.setEnabled(False)
+            return
+        self.nav_back.setEnabled(scrollbar.value() > scrollbar.minimum())
+        self.nav_forward.setEnabled(scrollbar.value() < scrollbar.maximum())
+
+    def ensure_main_nav_visible(self, key):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        viewport = self.nav_scroll.viewport()
+        if scrollbar is None or viewport is None:
+            return
+        for index, (item_key, _title, _icon) in enumerate(self.nav.items):
+            if item_key == key:
+                rect = self.nav.seg_rect(index)
+                left = scrollbar.value()
+                width = viewport.width()
+                if rect.left() < left:
+                    scrollbar.setValue(int(rect.left()) - 8)
+                elif rect.right() > left + width:
+                    scrollbar.setValue(int(rect.right()) - width + 8)
+                break
+
     def go_main(self, key):
         self.go(self.last_sub if key == "addons" else key)
 
@@ -915,6 +989,8 @@ class Panel(QWidget):
             self.subnav.select(key, emit=False)
         self.sub_row.setVisible(grouped and len(self.sub_list) > 1)
         self.nav.select("addons" if grouped else key, emit=False)
+        if not grouped:
+            self.ensure_main_nav_visible(key)
         self.page_title.setText(i18n.tr(info[3]))
         self.page_hint.setText(i18n.tr(info[4]))
         page = self.pages[key]

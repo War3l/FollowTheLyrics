@@ -39,10 +39,14 @@ INK = "#111112"
 UI = {"accent": QColor(DEFAULT_ACCENT), "ink": QColor(INK)}
 
 FONTS = (
+    "Segoe UI Variable",
+    "Segoe UI",
+    "Inter",
     "Helvetica Neue",
     "Helvetica",
-    fonts.BUNDLED,
     "Arial",
+    "Noto Sans",
+    fonts.BUNDLED,
     "Nimbus Sans",
     "Liberation Sans",
 )
@@ -105,6 +109,8 @@ def ui_font(px, weight=QFont.Weight.Normal, family=""):
     f = QFont(family or font_family())
     f.setPixelSize(px)
     f.setWeight(weight)
+    f.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
+    f.setHintingPreference(QFont.HintingPreference.PreferVerticalHinting)
     return f
 
 
@@ -223,6 +229,7 @@ def icon_pixmap(size=64):
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
     s = size / 64.0
     p.scale(s, s)
     if size < 32:
@@ -394,6 +401,7 @@ class Toggle(QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         t = self._pos
         dim = 1.0 if self.isEnabled() else 0.45
         p.setOpacity(dim)
@@ -510,6 +518,7 @@ class Segmented(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         on = self.isEnabled()
         acc = UI["accent"]
         p.setPen(QPen(QColor(CARD_BORDER), 1))
@@ -645,6 +654,7 @@ class TopNav(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         last = len(self.items) - 1
         fills = [
             QColor(self.colors.get(k, (UI["accent"],))[0])
@@ -737,6 +747,7 @@ class CoverView(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         r = QRectF(self.rect())
         path = QPainterPath()
@@ -775,6 +786,7 @@ class Equalizer(QWidget):
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         accent = QColor(UI["accent"])
         t = time.monotonic() * self.SPEEDS[self.speed]
         if self.mode == "wave":
@@ -856,6 +868,7 @@ class ProgressView(QWidget):
     def paintEvent(self, _):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         width = max(1.0, float(self.width()) - 4)
         fraction = (
             max(0.0, min(1.0, self.elapsed / self.duration))
@@ -939,6 +952,7 @@ class MiniPlayer(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setPen(QPen(mix(CARD_BORDER, "#70ffffff", self._hover), 1))
@@ -997,6 +1011,7 @@ class WindowButton(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         hot = "#d9e5484d" if self.kind == "close" else "#22ffffff"
         p.setPen(QPen(mix(CARD_BORDER, "#70ffffff", self._hover), 1))
@@ -1066,6 +1081,7 @@ class ModeCard(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         p.setPen(
@@ -1205,6 +1221,7 @@ class ColorCard(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         p.setPen(
@@ -1283,6 +1300,7 @@ class NavTile(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         h = self._hover
         r = (
@@ -1442,6 +1460,7 @@ class HotkeyButton(Hover, QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         if self.listening:
