@@ -989,9 +989,11 @@ class Panel(QWidget):
             QMessageBox.warning(self, i18n.tr("Add-ons"), str(exc))
 
     def eventFilter(self, watched, event):
-        if watched is getattr(self, "nav_surface", None):
-            if event.type() == QEvent.Type.Resize:
-                QTimer.singleShot(0, self.update_nav_arrows)
+        if (
+            watched is getattr(self, "nav_surface", None)
+            and event.type() == QEvent.Type.Resize
+        ):
+            QTimer.singleShot(0, self.update_nav_arrows)
         return super().eventFilter(watched, event)
 
     def animate_main_nav_to(self, target):
@@ -1955,7 +1957,7 @@ class Panel(QWidget):
         lang.add_row(i18n.tr("Langue de l'appli"), self.language)
         cards.append(lang)
         self.ui_slots.register("general.language", lang)
-        appearance = Card(i18n.tr("Apparence de l’application"))
+        appearance = Card(i18n.tr("Apparence de l'application"))
         self.modern_ui = widgets.Toggle()
         self.modern_ui.setChecked(bool(self.app.cfg.get("modern_ui", False)))
         self.modern_ui.toggled.connect(lambda v: self.set("modern_ui", bool(v)))

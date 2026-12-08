@@ -772,7 +772,8 @@ class TopNav(QWidget):
         if 0 <= self._hover_i != self.index:
             hover = self.seg_rect(self._hover_i)
             p.setBrush(
-                alpha(QColor(TEXT), 16) if self.spacious
+                alpha(QColor(TEXT), 16)
+                if self.spacious
                 else QColor(255, 255, 255, 16)
             )
             radius = 7 if self.spacious else hover.height() / 2
@@ -795,7 +796,8 @@ class TopNav(QWidget):
             p.setBrush(acc)
             p.drawRoundedRect(
                 QRectF(pill.center().x() - 15, pill.bottom() - 4, 30, 2),
-                1, 1,
+                1,
+                1,
             )
         else:
             for grow, strength in ((7, 16), (4, 26), (2, 40)):

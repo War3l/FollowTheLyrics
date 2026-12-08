@@ -1,6 +1,8 @@
 """Navigation and text quality regression checks."""
 
+import pytest
 from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import QApplication
 
 from followthelyrics.config import settings
 from followthelyrics.ui import panel
@@ -31,7 +33,12 @@ def test_modern_ui_is_opt_in():
     assert settings.DEFAULTS["modern_ui"] is False
 
 
-def test_native_ui_fonts_request_antialiasing():
+@pytest.fixture
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def test_native_ui_fonts_request_antialiasing(app):
     previous = widgets.modern_ui_enabled()
     try:
         widgets.set_modern_ui(False)

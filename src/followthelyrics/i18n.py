@@ -1043,7 +1043,7 @@ TEXTS: dict[str, tuple[str, str, str, str, str]] = {
         "Язык",
         "言語",
     ),
-    "Apparence de l’application": (
+    "Apparence de l'application": (
         "Application appearance",
         "Apariencia de la aplicación",
         "应用外观",
