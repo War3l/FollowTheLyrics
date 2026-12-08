@@ -608,7 +608,10 @@ class Panel(QWidget):
         center = widgets.NavSurface(bar) if modern else QWidget(bar)
         self.nav_surface = center
         center_lay = QHBoxLayout(center)
-        center_lay.setContentsMargins(*((4, 1, 4, 1) if modern else (0, 0, 0, 0))
+        if modern:
+            center_lay.setContentsMargins(4, 1, 4, 1)
+        else:
+            center_lay.setContentsMargins(0, 0, 0, 0)
         center_lay.setSpacing(0)
         self.nav = widgets.TopNav(
             [
@@ -1959,7 +1962,9 @@ class Panel(QWidget):
         appearance.add_row(
             i18n.tr("Interface modernisée"),
             self.modern_ui,
-            i18n.tr("Navigation modernisée et texte plus net. Redémarrage requis."),
+            i18n.tr(
+                "Navigation modernisée et texte plus net. Redémarrage requis."
+            ),
         )
         cards.append(appearance)
         installation = self.app.installation
