@@ -1,9 +1,11 @@
 import logging
 from types import SimpleNamespace
 
+from PyQt6.QtCore import QEasingCurve
 from PyQt6.QtCore import QEvent
 from PyQt6.QtCore import QPoint
 from PyQt6.QtCore import QPointF
+from PyQt6.QtCore import QPropertyAnimation
 from PyQt6.QtCore import QRectF
 from PyQt6.QtCore import QSize
 from PyQt6.QtCore import Qt
@@ -611,12 +613,14 @@ class Panel(QWidget):
             [
                 (k, i18n.tr(label), icon)
                 for k, label, icon, _t, _h in self.main_pages
-            ]
+            ],
+            spacious=True,
         )
         self.nav.changed.connect(self.go_main)
+        self.nav.scroll_requested.connect(self.wheel_main_nav)
         # Keep the navigation at its natural width on large windows while
         # allowing the scroll area to shrink on narrower layouts.
-        center.setMaximumWidth(self.nav.width() + 2 * 24 + 2 * 8 + 4)
+        center.setMaximumWidth(self.nav.width() + 2 * 34 + 2 * 8 + 4)
         self.nav_scroll = QScrollArea()
         self.nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.nav_scroll.setWidgetResizable(False)
@@ -627,15 +631,13 @@ class Panel(QWidget):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         self.nav_scroll.setFixedHeight(self.nav.H + 2)
-        self.nav_scroll.setMinimumWidth(120)
+        self.nav_scroll.setMinimumWidth(170)
         self.nav_scroll.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
         self.nav_scroll.setWidget(self.nav)
-        self.nav_back = button("<")
-        self.nav_forward = button(">")
-        for arrow in (self.nav_back, self.nav_forward):
-            arrow.setFixedSize(24, 34)
+        self.nav_back = widgets.NavScrollButton(-1)
+        self.nav_forward = widgets.NavScrollButton(1)
         self.nav_back.setToolTip(i18n.tr("Previous tabs"))
         self.nav_forward.setToolTip(i18n.tr("Next tabs"))
         self.nav_back.clicked.connect(lambda: self.scroll_main_nav(-1))
@@ -644,7 +646,11 @@ class Panel(QWidget):
         center_lay.addWidget(self.nav_scroll, 1)
         center_lay.addWidget(self.nav_forward)
         nav_bar = self.nav_scroll.horizontalScrollBar()
+        self.nav_scroll_anim: QPropertyAnimation | None = None
         if nav_bar is not None:
+            self.nav_scroll_anim = QPropertyAnimation(nav_bar, b"value", self)
+            self.nav_scroll_anim.setDuration(240)
+            self.nav_scroll_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
             nav_bar.rangeChanged.connect(
                 lambda _minimum, _maximum: self.update_nav_arrows()
             )
@@ -973,10 +979,31 @@ class Panel(QWidget):
             logger.exception("Could not save add-on setting")
             QMessageBox.warning(self, i18n.tr("Add-ons"), str(exc))
 
+    def animate_main_nav_to(self, target):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        if scrollbar is None:
+            return
+        target = max(scrollbar.minimum(), min(scrollbar.maximum(), int(target)))
+        animation = self.nav_scroll_anim
+        if animation is None:
+            scrollbar.setValue(target)
+            return
+        animation.stop()
+        animation.setStartValue(scrollbar.value())
+        animation.setEndValue(target)
+        animation.start()
+
     def scroll_main_nav(self, direction):
         scrollbar = self.nav_scroll.horizontalScrollBar()
+        viewport = self.nav_scroll.viewport()
+        if scrollbar is not None and viewport is not None:
+            step = max(180, int(viewport.width() * 0.65))
+            self.animate_main_nav_to(scrollbar.value() + direction * step)
+
+    def wheel_main_nav(self, delta):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
         if scrollbar is not None:
-            scrollbar.setValue(scrollbar.value() + direction * 180)
+            self.animate_main_nav_to(scrollbar.value() + delta)
 
     def update_nav_arrows(self):
         scrollbar = self.nav_scroll.horizontalScrollBar()
@@ -998,9 +1025,9 @@ class Panel(QWidget):
                 left = scrollbar.value()
                 width = viewport.width()
                 if rect.left() < left:
-                    scrollbar.setValue(int(rect.left()) - 8)
+                    self.animate_main_nav_to(int(rect.left()) - 14)
                 elif rect.right() > left + width:
-                    scrollbar.setValue(int(rect.right()) - width + 8)
+                    self.animate_main_nav_to(int(rect.right()) - width + 14)
                 break
 
     def go_main(self, key):

@@ -571,20 +571,70 @@ class Segmented(QWidget):
             )
 
 
+class NavScrollButton(QAbstractButton):
+    """Compact rounded chevrons for the main tab strip."""
+
+    def __init__(self, direction, parent=None):
+        super().__init__(parent)
+        self.direction = -1 if direction < 0 else 1
+        self.setFixedSize(34, 38)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def paintEvent(self, _):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        hover = self.underMouse() and self.isEnabled()
+        surface = QColor(FIELD)
+        if hover:
+            surface = QColor("#2e2e33")
+        painter.setBrush(surface)
+        painter.setPen(QPen(QColor(CARD_BORDER), 1))
+        painter.drawRoundedRect(
+            QRectF(self.rect()).adjusted(1, 1, -1, -1), 15, 15
+        )
+        tint = QColor(TEXT if hover else DIM)
+        if not self.isEnabled():
+            tint.setAlpha(70)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(
+            QPen(
+                tint,
+                2.2,
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+                Qt.PenJoinStyle.RoundJoin,
+            )
+        )
+        x = self.width() / 2
+        y = self.height() / 2
+        direction = self.direction
+        path = QPainterPath(QPointF(x - direction * 3, y - 5))
+        path.lineTo(x + direction * 2, y)
+        path.lineTo(x - direction * 3, y + 5)
+        painter.drawPath(path)
+
+
 class TopNav(QWidget):
     changed = pyqtSignal(str)
+    scroll_requested = pyqtSignal(int)
     H, PAD = 46, 4
 
-    def __init__(self, items, parent=None, compact=False, colors=None):
+    def __init__(
+        self, items, parent=None, compact=False, colors=None, spacious=False
+    ):
         super().__init__(parent)
         self.items = list(items)
         self.colors = dict(colors or {})
-        if compact:
-            self.H = 36
-        self.font_ = ui_font(12 if compact else 13, QFont.Weight.Medium)
+        self.H = 36 if compact else 52 if spacious else 46
+        self.font_ = ui_font(
+            12 if compact else 14 if spacious else 13,
+            QFont.Weight.Medium,
+        )
         fm = QFontMetricsF(self.font_)
         self.widths = [
-            fm.horizontalAdvance(text) + 34 for _k, text, _ic in self.items
+            fm.horizontalAdvance(text) + (48 if spacious else 34)
+            for _k, text, _ic in self.items
         ]
         self.index = 0
         self._x = 0.0
@@ -650,6 +700,16 @@ class TopNav(QWidget):
         i = self._at(e.position().x())
         if i >= 0:
             self.select(self.items[i][0])
+
+    def wheelEvent(self, event):
+        delta = event.angleDelta().y()
+        if not delta:
+            delta = event.angleDelta().x()
+        if delta:
+            self.scroll_requested.emit(-delta)
+            event.accept()
+        else:
+            super().wheelEvent(event)
 
     def paintEvent(self, _):
         p = QPainter(self)
