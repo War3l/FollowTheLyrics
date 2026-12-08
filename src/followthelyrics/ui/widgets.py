@@ -2,6 +2,7 @@ import logging
 import math
 import time
 from typing import TYPE_CHECKING
+from typing import ClassVar
 
 from PyQt6.QtCore import QEasingCurve
 from PyQt6.QtCore import QPointF
@@ -748,63 +749,177 @@ class CoverView(QWidget):
 
 
 class Equalizer(QWidget):
+    """Small playback animation, not an audio-reactive spectrum."""
+
+    SPEEDS: ClassVar[dict[str, float]] = {
+        "calm": 0.6,
+        "normal": 1.0,
+        "lively": 1.6,
+    }
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(20, 16)
+        self.setFixedSize(40, 24)
         self.playing = False
+        self.mode = "bars"
+        self.speed = "normal"
 
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(UI["accent"] if self.playing else QColor(DIM))
-        t = time.monotonic()
-        for i in range(4):
-            h = 4.0
-            if self.playing:
-                h = (
-                    4
-                    + 11
-                    * (0.5 + 0.5 * math.sin(t * (5.2 + i * 1.7) + i * 1.9))
-                    ** 1.4
-                )
-            p.drawRoundedRect(QRectF(i * 5.2, 16 - h, 3.2, h), 1.6, 1.6)
-
-
-class ProgressView(QWidget):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFixedHeight(34)
-        self.elapsed, self.duration = 0.0, 0.0
-
-    def set_values(self, pos, dur):
-        self.elapsed, self.duration = pos, dur
+    def configure(self, mode="bars", speed="normal"):
+        self.mode = mode if mode in ("bars", "wave", "off") else "bars"
+        self.speed = speed if speed in self.SPEEDS else "normal"
+        self.setVisible(self.mode != "off")
         self.update()
 
     def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w = self.width()
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#30ffffff"))
-        p.drawRoundedRect(QRectF(0, 7, w, 3), 1.5, 1.5)
-        if self.duration > 0:
-            frac = max(0.0, min(1.0, self.elapsed / self.duration))
-            p.setBrush(UI["accent"])
-            p.drawRoundedRect(QRectF(0, 7, w * frac, 3), 1.5, 1.5)
-            p.drawEllipse(QPointF(max(5.0, min(w - 5.0, w * frac)), 8.5), 5, 5)
-        p.setPen(QColor(DIM))
-        p.setFont(ui_font(11))
-        p.drawText(
-            QRectF(0, 16, w / 2, 18),
-            Qt.AlignmentFlag.AlignLeft,
-            fmt_time(self.elapsed) if self.duration else "",
+        if self.mode == "off":
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        accent = QColor(UI["accent"])
+        t = time.monotonic() * self.SPEEDS[self.speed]
+        if self.mode == "wave":
+            path = QPainterPath()
+            points = 25
+            for index in range(points):
+                x = 2 + index * (self.width() - 4) / (points - 1)
+                amplitude = (
+                    5.5
+                    * math.sin(t * 3.2 + index * 0.4)
+                    * (0.65 + 0.35 * math.sin(index * 0.31 + t * 1.7))
+                    if self.playing
+                    else 0.5 * math.sin(index * 0.32)
+                )
+                y = self.height() / 2 - amplitude
+                if index == 0:
+                    path.moveTo(x, y)
+                else:
+                    path.lineTo(x, y)
+            glow = QColor(accent)
+            glow.setAlpha(50)
+            painter.setPen(
+                QPen(glow, 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+            )
+            painter.drawPath(path)
+            painter.setPen(
+                QPen(
+                    accent, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap
+                )
+            )
+            painter.drawPath(path)
+        else:
+            count = 7
+            spacing = 5.6
+            for index in range(count):
+                phase = t * (4.1 + (index % 3) * 0.4) + index * 0.88
+                level = 0.5 + 0.5 * math.sin(phase)
+                height = 4 + 16 * level**1.5 if self.playing else 4
+                x = 1.5 + index * spacing
+                y = (self.height() - height) / 2
+                soft = QColor(accent)
+                soft.setAlpha(50)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(soft)
+                painter.drawRoundedRect(
+                    QRectF(x - 1, y - 1, 5, height + 2), 2.5, 2.5
+                )
+                painter.setBrush(accent if self.playing else QColor(DIM))
+                painter.drawRoundedRect(QRectF(x, y, 3, height), 1.5, 1.5)
+        painter.end()
+
+
+class ProgressView(QWidget):
+    """Compact Home playback progress with selectable native presentation."""
+
+    STYLES = ("smooth", "minimal", "segments")
+    TIME_DISPLAYS = ("elapsed", "remaining", "off")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(40)
+        self.elapsed, self.duration = 0.0, 0.0
+        self.progress_style = "smooth"
+        self.time_display = "elapsed"
+
+    def configure(self, style="smooth", time_display="elapsed"):
+        self.progress_style = style if style in self.STYLES else "smooth"
+        self.time_display = (
+            time_display if time_display in self.TIME_DISPLAYS else "elapsed"
         )
-        p.drawText(
-            QRectF(w / 2, 16, w / 2, 18),
-            Qt.AlignmentFlag.AlignRight,
-            fmt_time(self.duration) if self.duration else "",
+        self.setFixedHeight(21 if self.time_display == "off" else 40)
+        self.update()
+
+    def set_values(self, pos, dur):
+        self.elapsed = max(0.0, float(pos or 0))
+        self.duration = max(0.0, float(dur or 0))
+        self.update()
+
+    def paintEvent(self, _):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        width = max(1.0, float(self.width()) - 4)
+        fraction = (
+            max(0.0, min(1.0, self.elapsed / self.duration))
+            if self.duration > 0
+            else 0.0
         )
+        accent = QColor(UI["accent"])
+        background = QColor("#48ffffff")
+        painter.setPen(Qt.PenStyle.NoPen)
+
+        if self.progress_style == "segments":
+            segments = 28
+            gap = 3.0
+            segment_width = max(1.0, (width - gap * (segments - 1)) / segments)
+            for index in range(segments):
+                x = 2 + index * (segment_width + gap)
+                painter.setBrush(
+                    accent
+                    if (index + 0.5) / segments <= fraction
+                    else background
+                )
+                painter.drawRoundedRect(QRectF(x, 6, segment_width, 6), 2, 2)
+        else:
+            thickness = 3.5 if self.progress_style == "minimal" else 6.0
+            track = QRectF(2, 6, width, thickness)
+            painter.setBrush(background)
+            painter.drawRoundedRect(track, thickness / 2, thickness / 2)
+            if fraction > 0:
+                fill = QRectF(2, 6, max(1.0, width * fraction), thickness)
+                if self.progress_style == "smooth":
+                    gradient = QLinearGradient(fill.topLeft(), fill.topRight())
+                    gradient.setColorAt(0, accent.lighter(120))
+                    gradient.setColorAt(1, accent)
+                    painter.setBrush(gradient)
+                else:
+                    painter.setBrush(accent)
+                painter.drawRoundedRect(fill, thickness / 2, thickness / 2)
+                if self.progress_style == "smooth":
+                    tip = 2 + width * fraction
+                    glow = QColor(accent)
+                    glow.setAlpha(90)
+                    painter.setBrush(glow)
+                    painter.drawEllipse(QPointF(tip, 9), 5, 5)
+                    painter.setBrush(accent)
+                    painter.drawEllipse(QPointF(tip, 9), 2.5, 2.5)
+
+        if self.duration > 0 and self.time_display != "off":
+            painter.setPen(QColor(DIM))
+            painter.setFont(ui_font(11))
+            painter.drawText(
+                QRectF(2, 17, width / 2, 19),
+                Qt.AlignmentFlag.AlignLeft,
+                fmt_time(self.elapsed),
+            )
+            if self.time_display == "remaining":
+                right = "-" + fmt_time(max(0, self.duration - self.elapsed))
+            else:
+                right = fmt_time(self.duration)
+            painter.drawText(
+                QRectF(2 + width / 2, 17, width / 2, 19),
+                Qt.AlignmentFlag.AlignRight,
+                right,
+            )
+        painter.end()
 
 
 class MiniPlayer(Hover, QAbstractButton):
