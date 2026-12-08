@@ -586,17 +586,27 @@ class Panel(QWidget):
 
     def build_topbar(self):
         bar = QWidget()
-        lay = QHBoxLayout(bar)
-        lay.setContentsMargins(0, 0, 14, 0)
-        lay.setSpacing(12)
+        grid = QGridLayout(bar)
+        grid.setContentsMargins(0, 0, 14, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(0)
+
+        left = QWidget(bar)
+        left_lay = QHBoxLayout(left)
+        left_lay.setContentsMargins(0, 0, 0, 0)
         logo = QLabel()
         self.brand_logo = logo
         self.refresh_brand_logo()
         logo.setFixedSize(46, 46)
         logo.setToolTip(f"{settings.SHOWN_NAME} {version.current()}")
-        lay.addWidget(logo)
+        left_lay.addWidget(logo)
+        left_lay.addStretch(1)
         self.version = version.current()
-        lay.addStretch(1)
+
+        center = QWidget(bar)
+        center_lay = QHBoxLayout(center)
+        center_lay.setContentsMargins(0, 0, 0, 0)
+        center_lay.setSpacing(8)
         self.nav = widgets.TopNav(
             [
                 (k, i18n.tr(label), icon)
@@ -604,6 +614,9 @@ class Panel(QWidget):
             ]
         )
         self.nav.changed.connect(self.go_main)
+        # Keep the navigation at its natural width on large windows while
+        # allowing the scroll area to shrink on narrower layouts.
+        center.setMaximumWidth(self.nav.width() + 2 * 24 + 2 * 8 + 4)
         self.nav_scroll = QScrollArea()
         self.nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.nav_scroll.setWidgetResizable(False)
@@ -614,7 +627,7 @@ class Panel(QWidget):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         self.nav_scroll.setFixedHeight(self.nav.H + 2)
-        self.nav_scroll.setMinimumWidth(200)
+        self.nav_scroll.setMinimumWidth(120)
         self.nav_scroll.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
@@ -627,9 +640,9 @@ class Panel(QWidget):
         self.nav_forward.setToolTip(i18n.tr("Next tabs"))
         self.nav_back.clicked.connect(lambda: self.scroll_main_nav(-1))
         self.nav_forward.clicked.connect(lambda: self.scroll_main_nav(1))
-        lay.addWidget(self.nav_back)
-        lay.addWidget(self.nav_scroll, 1)
-        lay.addWidget(self.nav_forward)
+        center_lay.addWidget(self.nav_back)
+        center_lay.addWidget(self.nav_scroll, 1)
+        center_lay.addWidget(self.nav_forward)
         nav_bar = self.nav_scroll.horizontalScrollBar()
         if nav_bar is not None:
             nav_bar.rangeChanged.connect(
@@ -638,29 +651,45 @@ class Panel(QWidget):
             nav_bar.valueChanged.connect(
                 lambda _value: self.update_nav_arrows()
             )
-        self.update_nav_arrows()
+
+        right = QWidget(bar)
+        right_lay = QHBoxLayout(right)
+        right_lay.setContentsMargins(0, 0, 0, 0)
+        right_lay.setSpacing(12)
         self.mini = widgets.MiniPlayer()
         self.mini.clicked.connect(lambda: self.nav.select("home"))
-        lay.addWidget(self.mini)
+        right_lay.addWidget(self.mini)
         self.master_state = QLabel(bar)
         self.master_state.hide()
         self.master = widgets.Toggle()
         self.master.toggled.connect(self.on_master)
-        lay.addWidget(self.master)
-        self.topbar = bar
+        right_lay.addWidget(self.master)
+
         self.window_buttons = {}
         if self._own_frame:
-            lay.addSpacing(6)
+            right_lay.addSpacing(6)
             for kind, action in (
                 ("min", self.showMinimized),
                 ("max", self.toggle_maximized),
                 ("close", self.close),
             ):
-                b = widgets.WindowButton(kind)
-                b.clicked.connect(action)
-                lay.addSpacing(-6)
-                lay.addWidget(b)
-                self.window_buttons[kind] = b
+                control = widgets.WindowButton(kind)
+                control.clicked.connect(action)
+                right_lay.addSpacing(-6)
+                right_lay.addWidget(control)
+                self.window_buttons[kind] = control
+
+        # Equal side columns anchor the navigation to the window's centre,
+        # regardless of the width of the player and window controls.
+        side_width = max(left.sizeHint().width(), right.sizeHint().width())
+        grid.setColumnMinimumWidth(0, side_width)
+        grid.setColumnMinimumWidth(2, side_width)
+        grid.setColumnStretch(1, 1)
+        grid.addWidget(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
+        grid.addWidget(center, 0, 1, Qt.AlignmentFlag.AlignHCenter)
+        grid.addWidget(right, 0, 2, Qt.AlignmentFlag.AlignRight)
+        self.topbar = bar
+        self.update_nav_arrows()
         return bar
 
     def toggle_maximized(self):
