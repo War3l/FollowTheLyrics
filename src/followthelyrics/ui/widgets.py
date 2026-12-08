@@ -571,13 +571,24 @@ class Segmented(QWidget):
             )
 
 
+class NavSurface(QWidget):
+    def paintEvent(self, _):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(CARD_BORDER), 1))
+        painter.setBrush(QColor(FIELD))
+        painter.drawRoundedRect(
+            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10
+        )
+
+
 class NavScrollButton(QAbstractButton):
     """Compact rounded chevrons for the main tab strip."""
 
     def __init__(self, direction, parent=None):
         super().__init__(parent)
         self.direction = -1 if direction < 0 else 1
-        self.setFixedSize(34, 38)
+        self.setFixedSize(28, 40)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
@@ -585,14 +596,12 @@ class NavScrollButton(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         hover = self.underMouse() and self.isEnabled()
-        surface = QColor(FIELD)
         if hover:
-            surface = QColor("#2e2e33")
-        painter.setBrush(surface)
-        painter.setPen(QPen(QColor(CARD_BORDER), 1))
-        painter.drawRoundedRect(
-            QRectF(self.rect()).adjusted(1, 1, -1, -1), 15, 15
-        )
+            painter.setBrush(alpha(QColor(TEXT), 18))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(
+                QRectF(self.rect()).adjusted(1, 3, -1, -3), 6, 6
+            )
         tint = QColor(TEXT if hover else DIM)
         if not self.isEnabled():
             tint.setAlpha(70)
@@ -626,14 +635,15 @@ class TopNav(QWidget):
         super().__init__(parent)
         self.items = list(items)
         self.colors = dict(colors or {})
-        self.H = 36 if compact else 52 if spacious else 46
+        self.spacious = spacious
+        self.H = 36 if compact else 48 if spacious else 46
         self.font_ = ui_font(
             12 if compact else 14 if spacious else 13,
             QFont.Weight.Medium,
         )
         fm = QFontMetricsF(self.font_)
         self.widths = [
-            fm.horizontalAdvance(text) + (48 if spacious else 34)
+            fm.horizontalAdvance(text) + (30 if spacious else 34)
             for _k, text, _ic in self.items
         ]
         self.index = 0
@@ -724,18 +734,20 @@ class TopNav(QWidget):
             QColor(self.colors.get(k, ("", UI["ink"]))[1])
             for k, _t, _ic in self.items
         ]
-        p.setPen(QPen(QColor(CARD_BORDER), 1))
-        p.setBrush(QColor(FIELD))
-        p.drawRoundedRect(
-            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-            self.H / 2,
-            self.H / 2,
-        )
+        if not self.spacious:
+            p.setPen(QPen(QColor(CARD_BORDER), 1))
+            p.setBrush(QColor(FIELD))
+            p.drawRoundedRect(
+                QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                self.H / 2,
+                self.H / 2,
+            )
         p.setPen(Qt.PenStyle.NoPen)
         if 0 <= self._hover_i != self.index:
             hover = self.seg_rect(self._hover_i)
-            p.setBrush(QColor(255, 255, 255, 16))
-            p.drawRoundedRect(hover, hover.height() / 2, hover.height() / 2)
+            p.setBrush(alpha(QColor(TEXT), 16))
+            radius = 7 if self.spacious else hover.height() / 2
+            p.drawRoundedRect(hover, radius, radius)
         lo = max(0, min(last, math.floor(self._x)))
         hi = min(last, lo + 1)
         f = self._x - lo
@@ -747,18 +759,30 @@ class TopNav(QWidget):
             a.height(),
         )
         acc = mix(fills[lo], fills[hi], f)
-        for grow, strength in ((7, 16), (4, 26), (2, 40)):
-            halo = pill.adjusted(-grow, -grow, grow, grow)
-            p.setBrush(alpha(acc, strength))
-            p.drawRoundedRect(halo, halo.height() / 2, halo.height() / 2)
-        p.setBrush(acc)
-        p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
+        if self.spacious:
+            pill = pill.adjusted(2, 2, -2, -2)
+            p.setBrush(alpha(acc, 32))
+            p.drawRoundedRect(pill, 7, 7)
+            p.setBrush(acc)
+            p.drawRoundedRect(
+                QRectF(pill.center().x() - 15, pill.bottom() - 4, 30, 2),
+                1, 1,
+            )
+        else:
+            for grow, strength in ((7, 16), (4, 26), (2, 40)):
+                halo = pill.adjusted(-grow, -grow, grow, grow)
+                p.setBrush(alpha(acc, strength))
+                p.drawRoundedRect(halo, halo.height() / 2, halo.height() / 2)
+            p.setBrush(acc)
+            p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
         p.setFont(self.font_)
         for i, (key, text, _icon) in enumerate(self.items):
             near = max(0.0, 1.0 - abs(self._x - i))
             base = "#ffffff" if i == self._hover_i else "#d2d2d6"
             r = self.seg_rect(i)
-            p.setPen(mix(base, inks[i], near))
+            if self.spacious:
+                base = TEXT if i == self._hover_i else DIM
+            p.setPen(mix(base, TEXT if self.spacious else inks[i], near))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
             if key in self.badges:
                 p.setPen(Qt.PenStyle.NoPen)

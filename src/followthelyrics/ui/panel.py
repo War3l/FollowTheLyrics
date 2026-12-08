@@ -548,9 +548,8 @@ class Panel(QWidget):
                 lyric_margin,
                 12 if lyric_margin else 0,
             )
-        self.nav_scroll.setVisible(not sidebar)
-        self.nav_back.setVisible(not sidebar)
-        self.nav_forward.setVisible(not sidebar)
+        self.nav_surface.setVisible(not sidebar)
+        self.update_nav_arrows()
         self.brand_logo.setVisible(not sidebar)
         self.theme_header.setVisible(self.app.addons.theme_feature("header"))
         self.theme_header_rule.setVisible(
@@ -605,10 +604,11 @@ class Panel(QWidget):
         left_lay.addStretch(1)
         self.version = version.current()
 
-        center = QWidget(bar)
+        center = widgets.NavSurface(bar)
+        self.nav_surface = center
         center_lay = QHBoxLayout(center)
-        center_lay.setContentsMargins(0, 0, 0, 0)
-        center_lay.setSpacing(8)
+        center_lay.setContentsMargins(4, 1, 4, 1)
+        center_lay.setSpacing(0)
         self.nav = widgets.TopNav(
             [
                 (k, i18n.tr(label), icon)
@@ -618,9 +618,9 @@ class Panel(QWidget):
         )
         self.nav.changed.connect(self.go_main)
         self.nav.scroll_requested.connect(self.wheel_main_nav)
-        # Keep the navigation at its natural width on large windows while
-        # allowing the scroll area to shrink on narrower layouts.
-        center.setMaximumWidth(self.nav.width() + 2 * 34 + 2 * 8 + 4)
+        center.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         self.nav_scroll = QScrollArea()
         self.nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.nav_scroll.setWidgetResizable(False)
@@ -631,11 +631,13 @@ class Panel(QWidget):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         self.nav_scroll.setFixedHeight(self.nav.H + 2)
-        self.nav_scroll.setMinimumWidth(170)
+        self.nav_scroll.setMinimumWidth(120)
+        self.nav_scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.nav_scroll.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
         self.nav_scroll.setWidget(self.nav)
+        self.nav_surface.installEventFilter(self)
         self.nav_back = widgets.NavScrollButton(-1)
         self.nav_forward = widgets.NavScrollButton(1)
         self.nav_back.setToolTip(i18n.tr("Previous tabs"))
@@ -685,14 +687,9 @@ class Panel(QWidget):
                 right_lay.addWidget(control)
                 self.window_buttons[kind] = control
 
-        # Equal side columns anchor the navigation to the window's centre,
-        # regardless of the width of the player and window controls.
-        side_width = max(left.sizeHint().width(), right.sizeHint().width())
-        grid.setColumnMinimumWidth(0, side_width)
-        grid.setColumnMinimumWidth(2, side_width)
         grid.setColumnStretch(1, 1)
         grid.addWidget(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
-        grid.addWidget(center, 0, 1, Qt.AlignmentFlag.AlignHCenter)
+        grid.addWidget(center, 0, 1)
         grid.addWidget(right, 0, 2, Qt.AlignmentFlag.AlignRight)
         self.topbar = bar
         self.update_nav_arrows()
@@ -979,6 +976,12 @@ class Panel(QWidget):
             logger.exception("Could not save add-on setting")
             QMessageBox.warning(self, i18n.tr("Add-ons"), str(exc))
 
+    def eventFilter(self, watched, event):
+        if watched is getattr(self, "nav_surface", None):
+            if event.type() == QEvent.Type.Resize:
+                QTimer.singleShot(0, self.update_nav_arrows)
+        return super().eventFilter(watched, event)
+
     def animate_main_nav_to(self, target):
         scrollbar = self.nav_scroll.horizontalScrollBar()
         if scrollbar is None:
@@ -1011,6 +1014,11 @@ class Panel(QWidget):
             self.nav_back.setEnabled(False)
             self.nav_forward.setEnabled(False)
             return
+        # Use the width without arrow controls to avoid visibility oscillation.
+        available = self.nav_surface.contentsRect().width() - 8
+        overflow = self.nav.width() > available
+        self.nav_back.setVisible(overflow)
+        self.nav_forward.setVisible(overflow)
         self.nav_back.setEnabled(scrollbar.value() > scrollbar.minimum())
         self.nav_forward.setEnabled(scrollbar.value() < scrollbar.maximum())
 
@@ -1045,8 +1053,7 @@ class Panel(QWidget):
             self.subnav.select(key, emit=False)
         self.sub_row.setVisible(grouped and len(self.sub_list) > 1)
         self.nav.select("addons" if grouped else key, emit=False)
-        if not grouped:
-            self.ensure_main_nav_visible(key)
+        self.ensure_main_nav_visible("addons" if grouped else key)
         self.page_title.setText(i18n.tr(info[3]))
         self.page_hint.setText(i18n.tr(info[4]))
         page = self.pages[key]
