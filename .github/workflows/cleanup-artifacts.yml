@@ -1,0 +1,36 @@
+name: Cleanup old CI artifacts
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cleanup-artifacts.yml'
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    if: github.repository == 'ValleryJS/FollowTheLyrics-dev'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Delete completed CI build artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false and (.name == "FollowTheLyrics-exe" or .name == "FollowTheLyrics-linux")) | [.id, .workflow_run.id] | @tsv' > artifacts.tsv
+          while IFS=$'\t' read -r artifact_id run_id; do
+            if [[ ! "$run_id" =~ ^[0-9]+$ ]]; then
+              continue
+            fi
+            workflow=$(gh api "repos/$GH_REPO/actions/runs/$run_id" --jq '.name + ":" + .status')
+            if [[ "$workflow" == "CI:completed" ]]; then
+              gh api --method DELETE "repos/$GH_REPO/actions/artifacts/$artifact_id"
+              echo "Deleted CI artifact $artifact_id"
+            fi
+          done < artifacts.tsv

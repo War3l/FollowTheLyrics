@@ -57,6 +57,7 @@ jobs:
   build:
     needs: check
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -99,7 +100,7 @@ jobs:
           name: ${{ matrix.asset }}
           path: release/${{ matrix.asset }}
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   publish:
     needs: build
