@@ -1,8 +1,12 @@
 """Navigation and text quality regression checks."""
 
+from types import SimpleNamespace
+
 import pytest
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QHBoxLayout
+from PyQt6.QtWidgets import QScrollArea
 
 from followthelyrics.config import settings
 from followthelyrics.ui import panel
@@ -53,5 +57,32 @@ def test_native_ui_fonts_request_antialiasing(app):
             QFont.HintingPreference.PreferVerticalHinting
         )
         assert font.pixelSize() == 14
+    finally:
+        widgets.set_modern_ui(previous)
+
+
+def test_classic_topbar_uses_original_layout(app):
+    previous = widgets.modern_ui_enabled()
+    try:
+        widgets.set_modern_ui(False)
+        fake = SimpleNamespace(
+            _own_frame=False,
+            refresh_brand_logo=lambda: None,
+            go_main=lambda key: None,
+            on_master=lambda value: None,
+        )
+        fake.build_classic_topbar = (
+            lambda: panel.Panel.build_classic_topbar(fake)
+        )
+        bar = panel.Panel.build_topbar(fake)
+        assert isinstance(bar.layout(), QHBoxLayout)
+        assert not bar.findChildren(QScrollArea)
+        assert not bar.findChildren(widgets.NavScrollButton)
+        assert not bar.findChildren(widgets.NavSurface)
+        assert not fake.nav.spacious
+        assert fake.nav.H == 46
+        assert [item[0] for item in fake.nav.items] == [
+            item[0] for item in panel.PAGES
+        ]
     finally:
         widgets.set_modern_ui(previous)

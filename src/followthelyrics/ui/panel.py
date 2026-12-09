@@ -346,7 +346,14 @@ class Panel(QWidget):
         if app.cyber is not None:
             self.sub_list.append(CYBER_PAGE)
         self.addon_tabs = app.addons.tabs(i18n.language())
-        self.main_pages = main_pages_with_addons(self.addon_tabs)
+        self.main_pages = list(PAGES)
+        if widgets.modern_ui_enabled():
+            self.main_pages = main_pages_with_addons(self.addon_tabs)
+        else:
+            for addon_id, title, hint in self.addon_tabs:
+                self.sub_list.append(
+                    (f"addon-{addon_id}", title, "sliders", title, hint)
+                )
         self.page_list = self.main_pages + self.sub_list[1:]
         self.current = "home"
         self.last_sub = "addons"
@@ -548,8 +555,11 @@ class Panel(QWidget):
                 lyric_margin,
                 12 if lyric_margin else 0,
             )
-        self.nav_surface.setVisible(not sidebar)
-        self.update_nav_arrows()
+        if widgets.modern_ui_enabled():
+            self.nav_surface.setVisible(not sidebar)
+            self.update_nav_arrows()
+        else:
+            self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
         self.theme_header.setVisible(self.app.addons.theme_feature("header"))
         self.theme_header_rule.setVisible(
@@ -586,8 +596,55 @@ class Panel(QWidget):
         self.brand_logo.setPixmap(image)
 
     def build_topbar(self):
+        if widgets.modern_ui_enabled():
+            return self.build_modern_topbar()
+        return self.build_classic_topbar()
+
+    def build_classic_topbar(self):
         bar = QWidget()
-        modern = widgets.modern_ui_enabled()
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(0, 0, 14, 0)
+        lay.setSpacing(12)
+        logo = QLabel()
+        self.brand_logo = logo
+        self.refresh_brand_logo()
+        logo.setFixedSize(46, 46)
+        logo.setToolTip(f"{settings.SHOWN_NAME} {version.current()}")
+        lay.addWidget(logo)
+        self.version = version.current()
+        lay.addStretch(1)
+        self.nav = widgets.TopNav(
+            [(k, i18n.tr(label), icon) for k, label, icon, _t, _h in PAGES]
+        )
+        self.nav.changed.connect(self.go_main)
+        lay.addWidget(self.nav)
+        lay.addStretch(1)
+        self.mini = widgets.MiniPlayer()
+        self.mini.clicked.connect(lambda: self.nav.select("home"))
+        lay.addWidget(self.mini)
+        self.master_state = QLabel(bar)
+        self.master_state.hide()
+        self.master = widgets.Toggle()
+        self.master.toggled.connect(self.on_master)
+        lay.addWidget(self.master)
+        self.topbar = bar
+        self.window_buttons = {}
+        if self._own_frame:
+            lay.addSpacing(6)
+            for kind, action in (
+                ("min", self.showMinimized),
+                ("max", self.toggle_maximized),
+                ("close", self.close),
+            ):
+                b = widgets.WindowButton(kind)
+                b.clicked.connect(action)
+                lay.addSpacing(-6)
+                lay.addWidget(b)
+                self.window_buttons[kind] = b
+        return bar
+
+    def build_modern_topbar(self):
+        bar = QWidget()
         grid = QGridLayout(bar)
         grid.setContentsMargins(0, 0, 14, 0)
         grid.setHorizontalSpacing(12)
@@ -605,20 +662,17 @@ class Panel(QWidget):
         left_lay.addStretch(1)
         self.version = version.current()
 
-        center = widgets.NavSurface(bar) if modern else QWidget(bar)
+        center = widgets.NavSurface(bar)
         self.nav_surface = center
         center_lay = QHBoxLayout(center)
-        if modern:
-            center_lay.setContentsMargins(4, 1, 4, 1)
-        else:
-            center_lay.setContentsMargins(0, 0, 0, 0)
+        center_lay.setContentsMargins(4, 1, 4, 1)
         center_lay.setSpacing(0)
         self.nav = widgets.TopNav(
             [
                 (k, i18n.tr(label), icon)
                 for k, label, icon, _t, _h in self.main_pages
             ],
-            spacious=modern,
+            spacious=True,
         )
         self.nav.changed.connect(self.go_main)
         self.nav.scroll_requested.connect(self.wheel_main_nav)
@@ -691,18 +745,10 @@ class Panel(QWidget):
                 right_lay.addWidget(control)
                 self.window_buttons[kind] = control
 
-        if modern:
-            grid.setColumnStretch(1, 1)
-            grid.addWidget(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
-            grid.addWidget(center, 0, 1)
-            grid.addWidget(right, 0, 2, Qt.AlignmentFlag.AlignRight)
-        else:
-            center.setMaximumWidth(self.nav.width())
-            grid.setColumnStretch(1, 1)
-            grid.setColumnStretch(3, 1)
-            grid.addWidget(left, 0, 0)
-            grid.addWidget(center, 0, 2)
-            grid.addWidget(right, 0, 4)
+        grid.setColumnStretch(1, 1)
+        grid.addWidget(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
+        grid.addWidget(center, 0, 1)
+        grid.addWidget(right, 0, 2, Qt.AlignmentFlag.AlignRight)
         self.topbar = bar
         self.update_nav_arrows()
         return bar
@@ -990,7 +1036,8 @@ class Panel(QWidget):
 
     def eventFilter(self, watched, event):
         if (
-            watched is getattr(self, "nav_surface", None)
+            widgets.modern_ui_enabled()
+            and watched is getattr(self, "nav_surface", None)
             and event.type() == QEvent.Type.Resize
         ):
             QTimer.singleShot(0, self.update_nav_arrows)
@@ -1029,9 +1076,7 @@ class Panel(QWidget):
             self.nav_forward.setEnabled(False)
             return
         # Use the width without arrow controls to avoid visibility oscillation.
-        available = self.nav_surface.contentsRect().width()
-        if widgets.modern_ui_enabled():
-            available -= 8
+        available = self.nav_surface.contentsRect().width() - 8
         overflow = self.nav.width() > available
         self.nav_back.setVisible(overflow)
         self.nav_forward.setVisible(overflow)
@@ -1069,7 +1114,8 @@ class Panel(QWidget):
             self.subnav.select(key, emit=False)
         self.sub_row.setVisible(grouped and len(self.sub_list) > 1)
         self.nav.select("addons" if grouped else key, emit=False)
-        self.ensure_main_nav_visible("addons" if grouped else key)
+        if widgets.modern_ui_enabled():
+            self.ensure_main_nav_visible("addons" if grouped else key)
         self.page_title.setText(i18n.tr(info[3]))
         self.page_hint.setText(i18n.tr(info[4]))
         page = self.pages[key]

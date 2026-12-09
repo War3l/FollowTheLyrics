@@ -287,7 +287,7 @@ def tab_widgets(ui):
 
 Include the `tab` object in your **existing** manifest; do not make a second manifest file.
 
-In the updated core, a tab-providing add-on appears as a **standalone primary navigation entry**, both in the default header and in sidebar themes (including Cat's Edition). It no longer appears as an Add-ons sub-tab. The Add-ons page remains reserved for managing and discovering extensions. The header offers horizontal navigation controls when there are more tabs than fit on screen. Older core builds still group custom tabs beneath Add-ons, so this placement requires the matching core update. For translated strings, the app selects the active language, then `en`, then another provided translation. The tab title limit is 32 characters and the hint limit is 160.
+With the modernized interface enabled, a tab-providing add-on appears as a **standalone primary navigation entry**, with horizontal scrolling in the header when needed. The classic interface keeps custom tabs beneath Add-ons, preserving its original navigation layout. For translated strings, the app selects the active language, then `en`, then another provided translation. The tab title limit is 32 characters and the hint limit is 160.
 
 ## 6. Lyric processing and drawing hooks
 
