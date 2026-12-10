@@ -2,6 +2,7 @@ import logging
 import math
 import time
 from typing import TYPE_CHECKING
+from typing import ClassVar
 
 from PyQt6.QtCore import QEasingCurve
 from PyQt6.QtCore import QPointF
@@ -45,6 +46,19 @@ FONTS = (
     "Nimbus Sans",
     "Liberation Sans",
 )
+MODERN_FONTS = (
+    "Segoe UI Variable",
+    "Segoe UI",
+    "Inter",
+    "Helvetica Neue",
+    "Helvetica",
+    "Arial",
+    "Noto Sans",
+    fonts.BUNDLED,
+    "Nimbus Sans",
+    "Liberation Sans",
+)
+_modern_ui = False
 _font = {"family": ""}
 
 BG = "#08080a"
@@ -85,11 +99,23 @@ def qss(c):
     return f"rgba({c.red()},{c.green()},{c.blue()},{c.alphaF():.3f})"
 
 
+def modern_ui_enabled():
+    return _modern_ui
+
+
+def set_modern_ui(enabled):
+    global _modern_ui
+    _modern_ui = bool(enabled)
+    _font["family"] = ""
+
+
 def font_family():
     if not _font["family"]:
         have = fonts.families()
+        candidates = MODERN_FONTS if _modern_ui else FONTS
         _font["family"] = next(
-            (name for name in FONTS if name in have), QFont().defaultFamily()
+            (name for name in candidates if name in have),
+            QFont().defaultFamily(),
         )
     return _font["family"]
 
@@ -104,6 +130,9 @@ def ui_font(px, weight=QFont.Weight.Normal, family=""):
     f = QFont(family or font_family())
     f.setPixelSize(px)
     f.setWeight(weight)
+    if _modern_ui:
+        f.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
+        f.setHintingPreference(QFont.HintingPreference.PreferVerticalHinting)
     return f
 
 
@@ -222,6 +251,8 @@ def icon_pixmap(size=64):
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if _modern_ui:
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
     s = size / 64.0
     p.scale(s, s)
     if size < 32:
@@ -393,6 +424,8 @@ class Toggle(QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         t = self._pos
         dim = 1.0 if self.isEnabled() else 0.45
         p.setOpacity(dim)
@@ -509,6 +542,8 @@ class Segmented(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         on = self.isEnabled()
         acc = UI["accent"]
         p.setPen(QPen(QColor(CARD_BORDER), 1))
@@ -561,20 +596,78 @@ class Segmented(QWidget):
             )
 
 
+class NavSurface(QWidget):
+    def paintEvent(self, _):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(CARD_BORDER), 1))
+        painter.setBrush(QColor(FIELD))
+        painter.drawRoundedRect(
+            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10
+        )
+
+
+class NavScrollButton(QAbstractButton):
+    def __init__(self, direction, parent=None):
+        super().__init__(parent)
+        self.direction = -1 if direction < 0 else 1
+        self.setFixedSize(28, 40)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def paintEvent(self, _):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        hover = self.underMouse() and self.isEnabled()
+        if hover:
+            painter.setBrush(alpha(QColor(TEXT), 18))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(
+                QRectF(self.rect()).adjusted(1, 3, -1, -3), 6, 6
+            )
+        tint = QColor(TEXT if hover else DIM)
+        if not self.isEnabled():
+            tint.setAlpha(70)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(
+            QPen(
+                tint,
+                2.2,
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+                Qt.PenJoinStyle.RoundJoin,
+            )
+        )
+        x = self.width() / 2
+        y = self.height() / 2
+        direction = self.direction
+        path = QPainterPath(QPointF(x - direction * 3, y - 5))
+        path.lineTo(x + direction * 2, y)
+        path.lineTo(x - direction * 3, y + 5)
+        painter.drawPath(path)
+
+
 class TopNav(QWidget):
     changed = pyqtSignal(str)
+    scroll_requested = pyqtSignal(int)
     H, PAD = 46, 4
 
-    def __init__(self, items, parent=None, compact=False, colors=None):
+    def __init__(
+        self, items, parent=None, compact=False, colors=None, spacious=False
+    ):
         super().__init__(parent)
         self.items = list(items)
         self.colors = dict(colors or {})
-        if compact:
-            self.H = 36
-        self.font_ = ui_font(12 if compact else 13, QFont.Weight.Medium)
+        self.spacious = spacious
+        self.H = 36 if compact else 48 if spacious else 46
+        self.font_ = ui_font(
+            12 if compact else 14 if spacious else 13,
+            QFont.Weight.Medium,
+        )
         fm = QFontMetricsF(self.font_)
         self.widths = [
-            fm.horizontalAdvance(text) + 34 for _k, text, _ic in self.items
+            fm.horizontalAdvance(text) + (30 if spacious else 34)
+            for _k, text, _ic in self.items
         ]
         self.index = 0
         self._x = 0.0
@@ -641,9 +734,21 @@ class TopNav(QWidget):
         if i >= 0:
             self.select(self.items[i][0])
 
+    def wheelEvent(self, event):
+        delta = event.angleDelta().y()
+        if not delta:
+            delta = event.angleDelta().x()
+        if delta:
+            self.scroll_requested.emit(-delta)
+            event.accept()
+        else:
+            super().wheelEvent(event)
+
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         last = len(self.items) - 1
         fills = [
             QColor(self.colors.get(k, (UI["accent"],))[0])
@@ -653,18 +758,24 @@ class TopNav(QWidget):
             QColor(self.colors.get(k, ("", UI["ink"]))[1])
             for k, _t, _ic in self.items
         ]
-        p.setPen(QPen(QColor(CARD_BORDER), 1))
-        p.setBrush(QColor(FIELD))
-        p.drawRoundedRect(
-            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-            self.H / 2,
-            self.H / 2,
-        )
+        if not self.spacious:
+            p.setPen(QPen(QColor(CARD_BORDER), 1))
+            p.setBrush(QColor(FIELD))
+            p.drawRoundedRect(
+                QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                self.H / 2,
+                self.H / 2,
+            )
         p.setPen(Qt.PenStyle.NoPen)
         if 0 <= self._hover_i != self.index:
             hover = self.seg_rect(self._hover_i)
-            p.setBrush(QColor(255, 255, 255, 16))
-            p.drawRoundedRect(hover, hover.height() / 2, hover.height() / 2)
+            p.setBrush(
+                alpha(QColor(TEXT), 16)
+                if self.spacious
+                else QColor(255, 255, 255, 16)
+            )
+            radius = 7 if self.spacious else hover.height() / 2
+            p.drawRoundedRect(hover, radius, radius)
         lo = max(0, min(last, math.floor(self._x)))
         hi = min(last, lo + 1)
         f = self._x - lo
@@ -676,18 +787,31 @@ class TopNav(QWidget):
             a.height(),
         )
         acc = mix(fills[lo], fills[hi], f)
-        for grow, strength in ((7, 16), (4, 26), (2, 40)):
-            halo = pill.adjusted(-grow, -grow, grow, grow)
-            p.setBrush(alpha(acc, strength))
-            p.drawRoundedRect(halo, halo.height() / 2, halo.height() / 2)
-        p.setBrush(acc)
-        p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
+        if self.spacious:
+            pill = pill.adjusted(2, 2, -2, -2)
+            p.setBrush(alpha(acc, 32))
+            p.drawRoundedRect(pill, 7, 7)
+            p.setBrush(acc)
+            p.drawRoundedRect(
+                QRectF(pill.center().x() - 15, pill.bottom() - 4, 30, 2),
+                1,
+                1,
+            )
+        else:
+            for grow, strength in ((7, 16), (4, 26), (2, 40)):
+                halo = pill.adjusted(-grow, -grow, grow, grow)
+                p.setBrush(alpha(acc, strength))
+                p.drawRoundedRect(halo, halo.height() / 2, halo.height() / 2)
+            p.setBrush(acc)
+            p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
         p.setFont(self.font_)
         for i, (key, text, _icon) in enumerate(self.items):
             near = max(0.0, 1.0 - abs(self._x - i))
             base = "#ffffff" if i == self._hover_i else "#d2d2d6"
             r = self.seg_rect(i)
-            p.setPen(mix(base, inks[i], near))
+            if self.spacious:
+                base = TEXT if i == self._hover_i else DIM
+            p.setPen(mix(base, TEXT if self.spacious else inks[i], near))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
             if key in self.badges:
                 p.setPen(Qt.PenStyle.NoPen)
@@ -736,6 +860,8 @@ class CoverView(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         r = QRectF(self.rect())
         path = QPainterPath()
@@ -748,63 +874,177 @@ class CoverView(QWidget):
 
 
 class Equalizer(QWidget):
+    SPEEDS: ClassVar[dict[str, float]] = {
+        "calm": 0.6,
+        "normal": 1.0,
+        "lively": 1.6,
+    }
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(20, 16)
+        self.setFixedSize(40, 24)
         self.playing = False
+        self.mode = "bars"
+        self.speed = "normal"
 
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(UI["accent"] if self.playing else QColor(DIM))
-        t = time.monotonic()
-        for i in range(4):
-            h = 4.0
-            if self.playing:
-                h = (
-                    4
-                    + 11
-                    * (0.5 + 0.5 * math.sin(t * (5.2 + i * 1.7) + i * 1.9))
-                    ** 1.4
-                )
-            p.drawRoundedRect(QRectF(i * 5.2, 16 - h, 3.2, h), 1.6, 1.6)
-
-
-class ProgressView(QWidget):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFixedHeight(34)
-        self.elapsed, self.duration = 0.0, 0.0
-
-    def set_values(self, pos, dur):
-        self.elapsed, self.duration = pos, dur
+    def configure(self, mode="bars", speed="normal"):
+        self.mode = mode if mode in ("bars", "wave", "off") else "bars"
+        self.speed = speed if speed in self.SPEEDS else "normal"
+        self.setVisible(self.mode != "off")
         self.update()
 
     def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w = self.width()
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#30ffffff"))
-        p.drawRoundedRect(QRectF(0, 7, w, 3), 1.5, 1.5)
-        if self.duration > 0:
-            frac = max(0.0, min(1.0, self.elapsed / self.duration))
-            p.setBrush(UI["accent"])
-            p.drawRoundedRect(QRectF(0, 7, w * frac, 3), 1.5, 1.5)
-            p.drawEllipse(QPointF(max(5.0, min(w - 5.0, w * frac)), 8.5), 5, 5)
-        p.setPen(QColor(DIM))
-        p.setFont(ui_font(11))
-        p.drawText(
-            QRectF(0, 16, w / 2, 18),
-            Qt.AlignmentFlag.AlignLeft,
-            fmt_time(self.elapsed) if self.duration else "",
+        if self.mode == "off":
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        accent = QColor(UI["accent"])
+        t = time.monotonic() * self.SPEEDS[self.speed]
+        if self.mode == "wave":
+            path = QPainterPath()
+            points = 25
+            for index in range(points):
+                x = 2 + index * (self.width() - 4) / (points - 1)
+                amplitude = (
+                    5.5
+                    * math.sin(t * 3.2 + index * 0.4)
+                    * (0.65 + 0.35 * math.sin(index * 0.31 + t * 1.7))
+                    if self.playing
+                    else 0.5 * math.sin(index * 0.32)
+                )
+                y = self.height() / 2 - amplitude
+                if index == 0:
+                    path.moveTo(x, y)
+                else:
+                    path.lineTo(x, y)
+            glow = QColor(accent)
+            glow.setAlpha(50)
+            painter.setPen(
+                QPen(glow, 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+            )
+            painter.drawPath(path)
+            painter.setPen(
+                QPen(
+                    accent, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap
+                )
+            )
+            painter.drawPath(path)
+        else:
+            count = 7
+            spacing = 5.6
+            for index in range(count):
+                phase = t * (4.1 + (index % 3) * 0.4) + index * 0.88
+                level = 0.5 + 0.5 * math.sin(phase)
+                height = 4 + 16 * level**1.5 if self.playing else 4
+                x = 1.5 + index * spacing
+                y = (self.height() - height) / 2
+                soft = QColor(accent)
+                soft.setAlpha(50)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(soft)
+                painter.drawRoundedRect(
+                    QRectF(x - 1, y - 1, 5, height + 2), 2.5, 2.5
+                )
+                painter.setBrush(accent if self.playing else QColor(DIM))
+                painter.drawRoundedRect(QRectF(x, y, 3, height), 1.5, 1.5)
+        painter.end()
+
+
+class ProgressView(QWidget):
+    STYLES = ("smooth", "minimal", "segments")
+    TIME_DISPLAYS = ("elapsed", "remaining", "off")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(40)
+        self.elapsed, self.duration = 0.0, 0.0
+        self.progress_style = "smooth"
+        self.time_display = "elapsed"
+
+    def configure(self, style="smooth", time_display="elapsed"):
+        self.progress_style = style if style in self.STYLES else "smooth"
+        self.time_display = (
+            time_display if time_display in self.TIME_DISPLAYS else "elapsed"
         )
-        p.drawText(
-            QRectF(w / 2, 16, w / 2, 18),
-            Qt.AlignmentFlag.AlignRight,
-            fmt_time(self.duration) if self.duration else "",
+        self.setFixedHeight(21 if self.time_display == "off" else 40)
+        self.update()
+
+    def set_values(self, pos, dur):
+        self.elapsed = max(0.0, float(pos or 0))
+        self.duration = max(0.0, float(dur or 0))
+        self.update()
+
+    def paintEvent(self, _):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        width = max(1.0, float(self.width()) - 4)
+        fraction = (
+            max(0.0, min(1.0, self.elapsed / self.duration))
+            if self.duration > 0
+            else 0.0
         )
+        accent = QColor(UI["accent"])
+        background = QColor("#48ffffff")
+        painter.setPen(Qt.PenStyle.NoPen)
+
+        if self.progress_style == "segments":
+            segments = 28
+            gap = 3.0
+            segment_width = max(1.0, (width - gap * (segments - 1)) / segments)
+            for index in range(segments):
+                x = 2 + index * (segment_width + gap)
+                painter.setBrush(
+                    accent
+                    if (index + 0.5) / segments <= fraction
+                    else background
+                )
+                painter.drawRoundedRect(QRectF(x, 6, segment_width, 6), 2, 2)
+        else:
+            thickness = 3.5 if self.progress_style == "minimal" else 6.0
+            track = QRectF(2, 6, width, thickness)
+            painter.setBrush(background)
+            painter.drawRoundedRect(track, thickness / 2, thickness / 2)
+            if fraction > 0:
+                fill = QRectF(2, 6, max(1.0, width * fraction), thickness)
+                if self.progress_style == "smooth":
+                    gradient = QLinearGradient(fill.topLeft(), fill.topRight())
+                    gradient.setColorAt(0, accent.lighter(120))
+                    gradient.setColorAt(1, accent)
+                    painter.setBrush(gradient)
+                else:
+                    painter.setBrush(accent)
+                painter.drawRoundedRect(fill, thickness / 2, thickness / 2)
+                if self.progress_style == "smooth":
+                    tip = 2 + width * fraction
+                    glow = QColor(accent)
+                    glow.setAlpha(90)
+                    painter.setBrush(glow)
+                    painter.drawEllipse(QPointF(tip, 9), 5, 5)
+                    painter.setBrush(accent)
+                    painter.drawEllipse(QPointF(tip, 9), 2.5, 2.5)
+
+        if self.duration > 0 and self.time_display != "off":
+            painter.setPen(QColor(DIM))
+            painter.setFont(ui_font(11))
+            painter.drawText(
+                QRectF(2, 17, width / 2, 19),
+                Qt.AlignmentFlag.AlignLeft,
+                fmt_time(self.elapsed),
+            )
+            if self.time_display == "remaining":
+                right = "-" + fmt_time(max(0, self.duration - self.elapsed))
+            else:
+                right = fmt_time(self.duration)
+            painter.drawText(
+                QRectF(2 + width / 2, 17, width / 2, 19),
+                Qt.AlignmentFlag.AlignRight,
+                right,
+            )
+        painter.end()
 
 
 class MiniPlayer(Hover, QAbstractButton):
@@ -824,6 +1064,8 @@ class MiniPlayer(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setPen(QPen(mix(CARD_BORDER, "#70ffffff", self._hover), 1))
@@ -882,6 +1124,8 @@ class WindowButton(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         hot = "#d9e5484d" if self.kind == "close" else "#22ffffff"
         p.setPen(QPen(mix(CARD_BORDER, "#70ffffff", self._hover), 1))
@@ -951,6 +1195,8 @@ class ModeCard(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         p.setPen(
@@ -1090,6 +1336,8 @@ class ColorCard(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         p.setPen(
@@ -1168,6 +1416,8 @@ class NavTile(Hover, QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         h = self._hover
         r = (
@@ -1327,6 +1577,8 @@ class HotkeyButton(Hover, QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if _modern_ui:
+            p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         acc = UI["accent"]
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         if self.listening:

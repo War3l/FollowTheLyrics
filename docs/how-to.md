@@ -192,6 +192,7 @@ Include the `settings` array inside your existing `manifest.json`. These entries
 | --- | --- |
 | `display.placement` | Display → Placement and size |
 | `display.highlights` | Display → Highlights |
+| `display.now_playing` | Display → Now Playing appearance |
 | `style.colors` | Style → Text colours (special native colour card; see below) |
 | `style.animation` | Style → Animation |
 | `style.font` | Style → Font |
@@ -284,7 +285,9 @@ def tab_widgets(ui):
     return [QLabel("My visualizer goes here")]
 ```
 
-Include the `tab` object in your **existing** manifest; do not make a second manifest file. For translated strings, the app selects the active language, then `en`, then another provided translation. The tab title limit is 32 characters and the hint limit is 160.
+Include the `tab` object in your **existing** manifest; do not make a second manifest file.
+
+With the modernized interface enabled, a tab-providing add-on appears as a **standalone primary navigation entry**, with horizontal scrolling in the header when needed. The classic interface keeps custom tabs beneath Add-ons, preserving its original navigation layout. For translated strings, the app selects the active language, then `en`, then another provided translation. The tab title limit is 32 characters and the hint limit is 160.
 
 ## 6. Lyric processing and drawing hooks
 

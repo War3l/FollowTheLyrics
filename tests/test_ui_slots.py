@@ -70,6 +70,7 @@ def test_slot_registry_rejects_unknown_and_duplicate_targets():
     [
         "display.placement",
         "display.highlights",
+        "display.now_playing",
         "music.sources",
         "music.web",
         "music.lyrics",

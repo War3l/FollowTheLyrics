@@ -1,9 +1,11 @@
 import logging
 from types import SimpleNamespace
 
+from PyQt6.QtCore import QEasingCurve
 from PyQt6.QtCore import QEvent
 from PyQt6.QtCore import QPoint
 from PyQt6.QtCore import QPointF
+from PyQt6.QtCore import QPropertyAnimation
 from PyQt6.QtCore import QRectF
 from PyQt6.QtCore import QSize
 from PyQt6.QtCore import Qt
@@ -36,6 +38,7 @@ from PyQt6.QtWidgets import QListWidgetItem
 from PyQt6.QtWidgets import QMessageBox
 from PyQt6.QtWidgets import QPushButton
 from PyQt6.QtWidgets import QScrollArea
+from PyQt6.QtWidgets import QSizePolicy
 from PyQt6.QtWidgets import QSlider
 from PyQt6.QtWidgets import QStackedWidget
 from PyQt6.QtWidgets import QVBoxLayout
@@ -141,6 +144,13 @@ CYBER_PAGE = (
     settings.CYBER_NAME if settings.CYBER else "Cyber 2077",
     "Le mod Cyberpunk, réglé d'ici pendant que tu joues.",
 )
+
+
+def main_pages_with_addons(addon_tabs):
+    return list(PAGES) + [
+        (f"addon-{addon_id}", title, "music", title, hint)
+        for addon_id, title, hint in addon_tabs
+    ]
 
 
 class FontPreview(QWidget):
@@ -335,11 +345,15 @@ class Panel(QWidget):
         if app.cyber is not None:
             self.sub_list.append(CYBER_PAGE)
         self.addon_tabs = app.addons.tabs(i18n.language())
-        for addon_id, title, hint in self.addon_tabs:
-            self.sub_list.append(
-                (f"addon-{addon_id}", title, "sliders", title, hint)
-            )
-        self.page_list = list(PAGES) + self.sub_list[1:]
+        self.main_pages = list(PAGES)
+        if widgets.modern_ui_enabled():
+            self.main_pages = main_pages_with_addons(self.addon_tabs)
+        else:
+            for addon_id, title, hint in self.addon_tabs:
+                self.sub_list.append(
+                    (f"addon-{addon_id}", title, "sliders", title, hint)
+                )
+        self.page_list = self.main_pages + self.sub_list[1:]
         self.current = "home"
         self.last_sub = "addons"
         outer = QHBoxLayout(self)
@@ -466,7 +480,7 @@ class Panel(QWidget):
         lay.addWidget(edition)
         lay.addSpacing(25)
         self.theme_sidebar_buttons = {}
-        for key, raw_label, icon_name, _title, _hint in PAGES:
+        for key, raw_label, icon_name, _title, _hint in self.main_pages:
             control = QPushButton(i18n.tr(raw_label))
             pic = QPixmap(24, 24)
             pic.fill(Qt.GlobalColor.transparent)
@@ -540,7 +554,11 @@ class Panel(QWidget):
                 lyric_margin,
                 12 if lyric_margin else 0,
             )
-        self.nav.setVisible(not sidebar)
+        if widgets.modern_ui_enabled():
+            self.nav_surface.setVisible(not sidebar)
+            self.update_nav_arrows()
+        else:
+            self.nav.setVisible(not sidebar)
         self.brand_logo.setVisible(not sidebar)
         self.theme_header.setVisible(self.app.addons.theme_feature("header"))
         self.theme_header_rule.setVisible(
@@ -577,6 +595,11 @@ class Panel(QWidget):
         self.brand_logo.setPixmap(image)
 
     def build_topbar(self):
+        if widgets.modern_ui_enabled():
+            return self.build_modern_topbar()
+        return self.build_classic_topbar()
+
+    def build_classic_topbar(self):
         bar = QWidget()
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(0, 0, 14, 0)
@@ -617,6 +640,116 @@ class Panel(QWidget):
                 lay.addSpacing(-6)
                 lay.addWidget(b)
                 self.window_buttons[kind] = b
+        return bar
+
+    def build_modern_topbar(self):
+        bar = QWidget()
+        grid = QGridLayout(bar)
+        grid.setContentsMargins(0, 0, 14, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(0)
+
+        left = QWidget(bar)
+        left_lay = QHBoxLayout(left)
+        left_lay.setContentsMargins(0, 0, 0, 0)
+        logo = QLabel()
+        self.brand_logo = logo
+        self.refresh_brand_logo()
+        logo.setFixedSize(46, 46)
+        logo.setToolTip(f"{settings.SHOWN_NAME} {version.current()}")
+        left_lay.addWidget(logo)
+        left_lay.addStretch(1)
+        self.version = version.current()
+
+        center = widgets.NavSurface(bar)
+        self.nav_surface = center
+        center_lay = QHBoxLayout(center)
+        center_lay.setContentsMargins(4, 1, 4, 1)
+        center_lay.setSpacing(0)
+        self.nav = widgets.TopNav(
+            [
+                (k, i18n.tr(label), icon)
+                for k, label, icon, _t, _h in self.main_pages
+            ],
+            spacious=True,
+        )
+        self.nav.changed.connect(self.go_main)
+        self.nav.scroll_requested.connect(self.wheel_main_nav)
+        center.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.nav_scroll = QScrollArea()
+        self.nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.nav_scroll.setWidgetResizable(False)
+        self.nav_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.nav_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.nav_scroll.setFixedHeight(self.nav.H + 2)
+        self.nav_scroll.setMinimumWidth(120)
+        self.nav_scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.nav_scroll.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.nav_scroll.setWidget(self.nav)
+        self.nav_surface.installEventFilter(self)
+        self.nav_back = widgets.NavScrollButton(-1)
+        self.nav_forward = widgets.NavScrollButton(1)
+        self.nav_back.setToolTip(i18n.tr("Previous tabs"))
+        self.nav_forward.setToolTip(i18n.tr("Next tabs"))
+        self.nav_back.clicked.connect(lambda: self.scroll_main_nav(-1))
+        self.nav_forward.clicked.connect(lambda: self.scroll_main_nav(1))
+        center_lay.addWidget(self.nav_back)
+        center_lay.addWidget(self.nav_scroll, 1)
+        center_lay.addWidget(self.nav_forward)
+        nav_bar = self.nav_scroll.horizontalScrollBar()
+        self.nav_scroll_anim: QPropertyAnimation | None = None
+        if nav_bar is not None:
+            self.nav_scroll_anim = QPropertyAnimation(nav_bar, b"value", self)
+            self.nav_scroll_anim.setDuration(240)
+            self.nav_scroll_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            nav_bar.rangeChanged.connect(
+                lambda _minimum, _maximum: self.update_nav_arrows()
+            )
+            nav_bar.valueChanged.connect(
+                lambda _value: self.update_nav_arrows()
+            )
+
+        right = QWidget(bar)
+        right_lay = QHBoxLayout(right)
+        right_lay.setContentsMargins(0, 0, 0, 0)
+        right_lay.setSpacing(12)
+        self.mini = widgets.MiniPlayer()
+        self.mini.clicked.connect(lambda: self.nav.select("home"))
+        right_lay.addWidget(self.mini)
+        self.master_state = QLabel(bar)
+        self.master_state.hide()
+        self.master = widgets.Toggle()
+        self.master.toggled.connect(self.on_master)
+        right_lay.addWidget(self.master)
+
+        self.window_buttons = {}
+        if self._own_frame:
+            right_lay.addSpacing(6)
+            for kind, action in (
+                ("min", self.showMinimized),
+                ("max", self.toggle_maximized),
+                ("close", self.close),
+            ):
+                control = widgets.WindowButton(kind)
+                control.clicked.connect(action)
+                right_lay.addSpacing(-6)
+                right_lay.addWidget(control)
+                self.window_buttons[kind] = control
+
+        grid.setColumnStretch(1, 1)
+        grid.addWidget(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
+        grid.addWidget(center, 0, 1)
+        grid.addWidget(right, 0, 2, Qt.AlignmentFlag.AlignRight)
+        self.topbar = bar
+        self.update_nav_arrows()
         return bar
 
     def toggle_maximized(self):
@@ -900,6 +1033,70 @@ class Panel(QWidget):
             logger.exception("Could not save add-on setting")
             QMessageBox.warning(self, i18n.tr("Add-ons"), str(exc))
 
+    def eventFilter(self, watched, event):
+        if (
+            widgets.modern_ui_enabled()
+            and watched is getattr(self, "nav_surface", None)
+            and event.type() == QEvent.Type.Resize
+        ):
+            QTimer.singleShot(0, self.update_nav_arrows)
+        return super().eventFilter(watched, event)
+
+    def animate_main_nav_to(self, target):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        if scrollbar is None:
+            return
+        target = max(scrollbar.minimum(), min(scrollbar.maximum(), int(target)))
+        animation = self.nav_scroll_anim
+        if animation is None:
+            scrollbar.setValue(target)
+            return
+        animation.stop()
+        animation.setStartValue(scrollbar.value())
+        animation.setEndValue(target)
+        animation.start()
+
+    def scroll_main_nav(self, direction):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        viewport = self.nav_scroll.viewport()
+        if scrollbar is not None and viewport is not None:
+            step = max(180, int(viewport.width() * 0.65))
+            self.animate_main_nav_to(scrollbar.value() + direction * step)
+
+    def wheel_main_nav(self, delta):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        if scrollbar is not None:
+            self.animate_main_nav_to(scrollbar.value() + delta)
+
+    def update_nav_arrows(self):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        if scrollbar is None:
+            self.nav_back.setEnabled(False)
+            self.nav_forward.setEnabled(False)
+            return
+        available = self.nav_surface.contentsRect().width() - 8
+        overflow = self.nav.width() > available
+        self.nav_back.setVisible(overflow)
+        self.nav_forward.setVisible(overflow)
+        self.nav_back.setEnabled(scrollbar.value() > scrollbar.minimum())
+        self.nav_forward.setEnabled(scrollbar.value() < scrollbar.maximum())
+
+    def ensure_main_nav_visible(self, key):
+        scrollbar = self.nav_scroll.horizontalScrollBar()
+        viewport = self.nav_scroll.viewport()
+        if scrollbar is None or viewport is None:
+            return
+        for index, (item_key, _title, _icon) in enumerate(self.nav.items):
+            if item_key == key:
+                rect = self.nav.seg_rect(index)
+                left = scrollbar.value()
+                width = viewport.width()
+                if rect.left() < left:
+                    self.animate_main_nav_to(int(rect.left()) - 14)
+                elif rect.right() > left + width:
+                    self.animate_main_nav_to(int(rect.right()) - width + 14)
+                break
+
     def go_main(self, key):
         self.go(self.last_sub if key == "addons" else key)
 
@@ -915,6 +1112,8 @@ class Panel(QWidget):
             self.subnav.select(key, emit=False)
         self.sub_row.setVisible(grouped and len(self.sub_list) > 1)
         self.nav.select("addons" if grouped else key, emit=False)
+        if widgets.modern_ui_enabled():
+            self.ensure_main_nav_visible("addons" if grouped else key)
         self.page_title.setText(i18n.tr(info[3]))
         self.page_hint.setText(i18n.tr(info[4]))
         page = self.pages[key]
@@ -947,7 +1146,7 @@ class Panel(QWidget):
         if not self.isVisible():
             return
         page = self.nav.key()
-        if page == "home" and self.eq.playing:
+        if page == "home" and self.eq.playing and self.eq.isVisible():
             self.eq.update()
         elif page == "display":
             for c in self.mode_cards.values():
@@ -1264,9 +1463,51 @@ class Panel(QWidget):
                 "Pochette, titre et artiste quelques secondes au début du morceau."
             ),
         )
+        home = Card(
+            i18n.tr("Now Playing appearance"),
+            i18n.tr("Adjust the playback animation and progress on Home."),
+        )
+        self.home_visualizer_picker = widgets.Segmented(
+            translated(settings.HOME_VISUALIZER_MODES)
+        )
+        self.home_visualizer_picker.changed.connect(
+            lambda key: self.set("home_visualizer", key)
+        )
+        home.add_row(
+            i18n.tr("Playback animation"),
+            self.home_visualizer_picker,
+            i18n.tr(
+                "Animated activity indicator. It does not analyse live audio."
+            ),
+        )
+        self.home_visualizer_speed = widgets.Segmented(
+            translated(settings.HOME_VISUALIZER_SPEEDS)
+        )
+        self.home_visualizer_speed.changed.connect(
+            lambda key: self.set("home_visualizer_speed", key)
+        )
+        self.home_speed_row = home.add_row(
+            i18n.tr("Animation speed"),
+            self.home_visualizer_speed,
+        )
+        self.home_progress_style = widgets.Segmented(
+            translated(settings.HOME_PROGRESS_STYLES)
+        )
+        self.home_progress_style.changed.connect(
+            lambda key: self.set("home_progress_style", key)
+        )
+        home.add_row(i18n.tr("Progress appearance"), self.home_progress_style)
+        self.home_progress_time = widgets.Segmented(
+            translated(settings.HOME_TIME_DISPLAYS)
+        )
+        self.home_progress_time.changed.connect(
+            lambda key: self.set("home_progress_time", key)
+        )
+        home.add_row(i18n.tr("Progress time labels"), self.home_progress_time)
         self.ui_slots.register("display.placement", place)
         self.ui_slots.register("display.highlights", extra)
-        return [modes, place, extra]
+        self.ui_slots.register("display.now_playing", home)
+        return [modes, place, extra, home]
 
     def build_style(self):
         self.preview = FontPreview(self.app)
@@ -1760,6 +2001,18 @@ class Panel(QWidget):
         lang.add_row(i18n.tr("Langue de l'appli"), self.language)
         cards.append(lang)
         self.ui_slots.register("general.language", lang)
+        appearance = Card(i18n.tr("Apparence de l'application"))
+        self.modern_ui = widgets.Toggle()
+        self.modern_ui.setChecked(bool(self.app.cfg.get("modern_ui", False)))
+        self.modern_ui.toggled.connect(lambda v: self.set("modern_ui", bool(v)))
+        appearance.add_row(
+            i18n.tr("Interface modernisée"),
+            self.modern_ui,
+            i18n.tr(
+                "Navigation modernisée et texte plus net. Redémarrage requis."
+            ),
+        )
+        cards.append(appearance)
         installation = self.app.installation
         if settings.FROZEN and installation is not None:
             setup = Card(i18n.tr("Installation"))
@@ -1964,6 +2217,29 @@ class Panel(QWidget):
             ).setChecked(True)
             self.style_picker.set_value(cfg["style"])
             self.title_drop.set_value(cfg.get("title_drop", "always"))
+            self.home_visualizer_picker.set_value(
+                cfg.get("home_visualizer", "bars")
+            )
+            self.home_visualizer_speed.set_value(
+                cfg.get("home_visualizer_speed", "normal")
+            )
+            self.home_progress_style.set_value(
+                cfg.get("home_progress_style", "smooth")
+            )
+            self.home_progress_time.set_value(
+                cfg.get("home_progress_time", "elapsed")
+            )
+            self.home_speed_row.setEnabled(
+                cfg.get("home_visualizer", "bars") != "off"
+            )
+            self.eq.configure(
+                cfg.get("home_visualizer", "bars"),
+                cfg.get("home_visualizer_speed", "normal"),
+            )
+            self.progress.configure(
+                cfg.get("home_progress_style", "smooth"),
+                cfg.get("home_progress_time", "elapsed"),
+            )
             self.style_row.setEnabled(cfg["mode"] != "typewriter")
             self.style_picker.setEnabled(cfg["mode"] != "typewriter")
             self.size_slider.setValue(round(cfg["scale"] * 100))
@@ -1976,6 +2252,7 @@ class Panel(QWidget):
                 t.setChecked(bool(cfg.get(k, True)))
             self.demo.setChecked(self.app.demo)
             self.autostart.setChecked(self.app.startup.enabled())
+            self.modern_ui.setChecked(bool(cfg.get("modern_ui", False)))
             self.master.setChecked(not self.app.overlay.user_hidden)
             self.master_state.setText(
                 i18n.tr("Affichées")
