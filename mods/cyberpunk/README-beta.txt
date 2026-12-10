@@ -6,7 +6,8 @@ Cyberpunk 2077: 3D letters around V, tags on the walls, or a message written
 in smoke in the sky. It works with music playing on your PC (Spotify, YouTube,
 etc.). In-game radio lyrics are not in this version yet.
 
-Thanks for using it! FollowTheCyber is free and its code is public.
+Thanks for using it! FollowTheCyber is free. It is still in development,
+so some things may change or not work perfectly yet.
 
 
 What you need
@@ -72,8 +73,9 @@ How to use it
 Found a bug or something looks weird?
 -------------------------------------
 1. In the Cyber tab, click "Export a report". It saves a small zip file.
-2. Send that zip on Discord with a few words (and a screenshot or a clip if
-   you can): what you were doing, on foot or in a car, what went wrong.
+2. Post it in the Bugs tab of the Nexus Mods page, or send it on our Discord,
+   with a few words (and a screenshot or a clip if you can): what you were
+   doing, on foot or in a car, what went wrong.
 
 The report holds the mod state, your settings, the versions and the logs.
 Nothing is sent anywhere by itself.
@@ -81,7 +83,7 @@ Nothing is sent anywhere by itself.
 
 Updates
 -------
-When you get a new version, delete the old exe (starting the old one again would
+When a new version is out on Nexus Mods, delete the old exe (starting the old one again would
 put the old mod back), then run the new one. It updates the mod in the game by
 itself and keeps your settings. Close Cyberpunk completely and launch it again.
 
