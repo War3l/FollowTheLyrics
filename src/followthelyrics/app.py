@@ -626,6 +626,7 @@ class App:
         elif key in (
             "mode",
             "position",
+            "vertical",
             "font",
             "translation",
             "stack",
@@ -907,6 +908,9 @@ def main():
     ap.add_argument("--at", type=float, default=7.0)
     ap.add_argument("--mode", default="edit")
     ap.add_argument("--position", default="left")
+    ap.add_argument(
+        "--vertical", default="top", choices=list(settings.VERTICALS)
+    )
     ap.add_argument("--color", default="album")
     ap.add_argument("--font", default=settings.DEFAULTS["font"])
     ap.add_argument("--style", default="kinetic")

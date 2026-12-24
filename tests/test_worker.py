@@ -153,7 +153,9 @@ class OnePollSession:
 
 def test_each_reading_carries_the_time_it_was_taken(media_worker, monkeypatch):
     monkeypatch.setattr(worker.time, "sleep", lambda s: None)
-    np = types.SimpleNamespace(key=("titre", "groupe"), app="", read_at=None)
+    np = types.SimpleNamespace(
+        key=("titre", "groupe"), album="", app="", read_at=None
+    )
     monkeypatch.setattr(media_worker, "_fetch", lambda np: None)
     sent = []
     media_worker.track.connect(sent.append, Qt.ConnectionType.DirectConnection)
@@ -189,20 +191,57 @@ def poll_readings(media_worker, monkeypatch, readings):
 def test_a_reading_dated_by_the_player_keeps_its_date(
     media_worker, monkeypatch
 ):
-    np = types.SimpleNamespace(key=("titre", "groupe"), app="", read_at=12.5)
+    np = types.SimpleNamespace(
+        key=("titre", "groupe"), album="", app="", read_at=12.5
+    )
     assert poll_readings(media_worker, monkeypatch, [np]) == [np]
     assert np.read_at == 12.5
 
 
 def test_one_failed_reading_keeps_the_last_one(media_worker, monkeypatch):
-    np = types.SimpleNamespace(key=("titre", "groupe"), app="", read_at=None)
+    np = types.SimpleNamespace(
+        key=("titre", "groupe"), album="", app="", read_at=None
+    )
     sent = poll_readings(media_worker, monkeypatch, [np, OSError("bus")])
     assert sent == [np, np]
 
 
 def test_an_old_reading_is_not_kept_after_a_failure(media_worker, monkeypatch):
     np = types.SimpleNamespace(
-        key=("titre", "groupe"), app="", read_at=time.monotonic() - 5
+        key=("titre", "groupe"), album="", app="", read_at=time.monotonic() - 5
     )
     sent = poll_readings(media_worker, monkeypatch, [np, OSError("bus")])
     assert sent == [np, None]
+
+
+class AlbumSession(ScriptedSession):
+    def cover(self, blocked, guard):
+        return b"cover"
+
+
+def test_every_song_of_an_album_gets_the_cover(media_worker, monkeypatch):
+    now = [100.0]
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    monkeypatch.setattr(
+        worker,
+        "time",
+        types.SimpleNamespace(monotonic=lambda: now[0], sleep=sleep),
+    )
+    monkeypatch.setattr(media_worker, "_fetch", lambda np: None)
+    songs = [
+        types.SimpleNamespace(
+            key=(title, "groupe"), album="Album", app="", read_at=None
+        )
+        for title in ("un", "deux")
+    ]
+    shown = []
+    media_worker.cover.connect(
+        lambda key, data: shown.append((key[0], data)),
+        Qt.ConnectionType.DirectConnection,
+    )
+    readings = [song for song in songs for _ in range(15)]
+    media_worker._poll(AlbumSession(media_worker, readings))
+    assert shown == [("un", b"cover"), ("deux", b"cover")]

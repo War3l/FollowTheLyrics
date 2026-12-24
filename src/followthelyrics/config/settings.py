@@ -66,6 +66,13 @@ MODES = {
     ),
 }
 POSITIONS = {"left": "Gauche", "center": "Centre", "right": "Droite"}
+VERTICALS = {"top": "Haut", "middle": "Milieu", "bottom": "Bas"}
+LYRICS_SHARE = 0.5
+LYRICS_BORDERS = {
+    "top": (LYRICS_SHARE,),
+    "middle": (LYRICS_SHARE / 2, 1 - LYRICS_SHARE / 2),
+    "bottom": (1 - LYRICS_SHARE,),
+}
 COLORS = {"album": "Couleurs de l'album", "white": "Blanc lumineux"}
 STYLES = {"kinetic": "Cinétique", "karaoke": "Karaoké", "simple": "Simple"}
 TITLE_DROP = {"always": "Toujours", "desktop": "Hors jeu", "never": "Jamais"}
@@ -145,6 +152,7 @@ RECOMMENDED_FONTS = [
 DEFAULTS: dict[str, Any] = {
     "mode": "edit",
     "position": "left",
+    "vertical": "top",
     "color": "album",
     "font": "Segoe UI Variable Display",
     "style": "kinetic",
@@ -194,6 +202,7 @@ def load_config():
     for key, allowed in (
         ("mode", MODES),
         ("position", POSITIONS),
+        ("vertical", VERTICALS),
         ("color", COLORS),
         ("style", STYLES),
         ("title_drop", TITLE_DROP),

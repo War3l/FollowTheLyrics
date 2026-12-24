@@ -1,11 +1,13 @@
 import random
 
 import pytest
+from PyQt6.QtCore import QRectF
 from PyQt6.QtWidgets import QApplication
 
 from followthelyrics.config import games
 from followthelyrics.config import settings
 from followthelyrics.desktop.generic import backend as generic
+from followthelyrics.lyrics import model
 from followthelyrics.overlay import window
 
 
@@ -58,3 +60,35 @@ def test_hidden_overlay_is_not_placed_on_screen_change(overlay):
     overlay.windowing.placed.clear()
     overlay.apply_geometry()
     assert overlay.windowing.placed == []
+
+
+@pytest.mark.parametrize("mode", ["classic", "edit", "typewriter"])
+@pytest.mark.parametrize(
+    ("vertical", "highest", "lowest"),
+    [("top", 0.0, 0.56), ("middle", 0.2, 0.8), ("bottom", 0.44, 1.0)],
+)
+def test_lines_stay_in_the_chosen_part_of_the_screen(
+    overlay, mode, vertical, highest, lowest
+):
+    overlay.resize(1920, 1080)
+    overlay.cfg.update(mode=mode, vertical=vertical)
+    overlay.reset_layout()
+    for _ in range(50):
+        rect = overlay.place_line(model.Line(1.0, "Monte le son"), []).rect
+        assert rect.top() >= 1080 * highest
+        assert rect.bottom() <= 1080 * lowest
+
+
+@pytest.mark.parametrize("vertical", ["top", "middle", "bottom"])
+def test_the_column_moves_away_from_a_forbidden_zone(overlay, vertical):
+    overlay.resize(1920, 1080)
+    overlay.cfg.update(mode="classic", vertical=vertical)
+    overlay.reset_layout()
+    first = overlay.column_band()
+    overlay.zones = [
+        QRectF(first.left(), first.center().y() - 5, first.width(), 10)
+    ]
+    overlay.reset_layout()
+    moved = overlay.column_band()
+    assert not moved.intersects(overlay.zones[0])
+    assert overlay.rect().contains(moved.toAlignedRect())

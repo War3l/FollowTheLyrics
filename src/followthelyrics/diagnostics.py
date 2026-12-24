@@ -28,6 +28,7 @@ def snapshot(path, at, args):
         style=args.style,
         mode=args.mode,
         position=args.position,
+        vertical=args.vertical,
         color=args.color,
         font=args.font,
     )

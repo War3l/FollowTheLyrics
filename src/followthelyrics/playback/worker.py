@@ -10,6 +10,7 @@ from followthelyrics import i18n
 from followthelyrics.lyrics import cache
 from followthelyrics.lyrics import local
 from followthelyrics.lyrics import providers
+from followthelyrics.playback import covers
 from followthelyrics.playback import sites
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,6 @@ class MediaWorker(QThread):
     sources = pyqtSignal(object)
     browsers = pyqtSignal(object)
     upgrading = pyqtSignal(object, bool)
-    COVER_READS = (0.8, 3.5)
     MAX_DURATION = 20 * 60
     READ_GRACE = 1.0
     RETRY_DELAYS = (10, 30, 60, 120, 300)
@@ -78,7 +78,7 @@ class MediaWorker(QThread):
         last_key = None
         last_sources = None
         last_seen = None
-        changed_at, cover_step, last_cover = 0.0, 0, None
+        cover_watch = covers.CoverWatch()
         last_np = None
         while not self._stop:
             blocked = frozenset(self.blocked)
@@ -103,9 +103,10 @@ class MediaWorker(QThread):
             now = time.monotonic()
             if np and (np.key != last_key or self._reload):
                 self._reload = False
+                if np.key != last_key:
+                    cover_watch.restart(np, now)
                 last_key = np.key
                 self._playing_key = np.key
-                changed_at, cover_step = now, 0
                 if np.key in self._cache:
                     self.lyrics.emit(np.key, self._cache[np.key])
                     self.translated.emit(np.key)
@@ -124,18 +125,16 @@ class MediaWorker(QThread):
                 np
                 and np.key == last_key
                 and np.app != RADIO_APP
-                and cover_step < len(self.COVER_READS)
-                and now - changed_at >= self.COVER_READS[cover_step]
+                and cover_watch.due(now)
             ):
-                cover_step += 1
                 try:
                     data = session.cover(blocked, self.guard)
                 except Exception:
                     logger.debug("run failed", exc_info=True)
                     data = None
-                if data and data != last_cover:
-                    last_cover = data
-                    self.cover.emit(np.key, data)
+                fresh = cover_watch.accept(data, now, time.monotonic())
+                if fresh is not None:
+                    self.cover.emit(np.key, fresh)
             time.sleep(0.4)
         pool.shutdown(wait=False)
 

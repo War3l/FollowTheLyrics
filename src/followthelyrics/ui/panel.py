@@ -1408,7 +1408,16 @@ class Panel(QWidget):
         self.position_row = place.add_row(
             i18n.tr("Position"),
             self.position,
-            i18n.tr("En haut de l'écran : à gauche, au centre ou à droite."),
+            i18n.tr("Pour les modes Classique et Machine à écrire."),
+        )
+        self.vertical = widgets.Segmented(translated(settings.VERTICALS))
+        self.vertical.changed.connect(lambda k: self.set("vertical", k))
+        place.add_row(
+            i18n.tr("Position verticale"),
+            self.vertical,
+            i18n.tr(
+                "En haut, au milieu ou en bas de l'écran, dans tous les modes."
+            ),
         )
         self.size_slider = QSlider(Qt.Orientation.Horizontal)
         self.size_slider.setRange(70, 160)
@@ -2201,6 +2210,7 @@ class Panel(QWidget):
             self.mode_cards[cfg["mode"]].setChecked(True)
             self.quick_mode.set_value(cfg["mode"])
             self.position.set_value(cfg["position"])
+            self.vertical.set_value(cfg["vertical"])
             self.lyrics_source.set_value(cfg.get("lyrics_source", "auto"))
             column = cfg["mode"] in ("classic", "typewriter")
             self.position.setEnabled(column)
