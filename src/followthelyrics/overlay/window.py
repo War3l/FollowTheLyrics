@@ -56,7 +56,7 @@ CARD_TIME = 4.5
 FLASH_CENTERS_AWAY_FROM_LYRICS = {
     "top": 0.58,
     "middle": 0.16,
-    "bottom": 0.42,
+    "bottom": 0.41,
 }
 
 TRANSLATION_ROWS = 3
@@ -690,8 +690,9 @@ class Overlay(QWidget):
             bw, bh = (side * mul for side in self.block_size(line, maxw))
             if bh <= room:
                 break
-        rect = QRectF(margin, self.top_in_area(margin, bh), bw, bh)
-        return rect, mul, maxw
+        lowest = self.height() - margin - bh
+        top = max(margin, min(self.top_in_area(margin, bh), lowest))
+        return QRectF(margin, top, bw, bh), mul, maxw
 
     def top_in_area(self, top, block_height):
         height = self.height()

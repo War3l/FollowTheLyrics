@@ -2,8 +2,11 @@ import random
 
 import pytest
 from PyQt6.QtCore import QRectF
+from PyQt6.QtGui import QFontInfo
+from PyQt6.QtGui import QFontMetricsF
 from PyQt6.QtWidgets import QApplication
 
+from followthelyrics import fonts
 from followthelyrics.config import games
 from followthelyrics.config import settings
 from followthelyrics.desktop.generic import backend as generic
@@ -128,7 +131,30 @@ def test_the_huge_title_out_of_game_leaves_the_lyrics_readable(
 ):
     overlay.resize(1920, 1080)
     overlay.cfg.update(vertical=vertical)
-    _font, rect = overlay.flash_place("MONTE LE SON", in_game=False)
+    font, rect = overlay.flash_place("MONTE LE SON", in_game=False)
+    metrics = QFontMetricsF(font)
+    letters = metrics.tightBoundingRect("MONTE LE SON")
+    letters.translate(rect.left(), rect.top() + metrics.ascent())
     lyrics = QRectF(0, 1080 * highest, 1920, 1080 * (lowest - highest))
+    assert QFontInfo(font).family() == fonts.BUNDLED
     assert overlay.rect().contains(rect.toAlignedRect())
-    assert rect.intersected(lyrics).height() <= 1080 * 0.03
+    assert not letters.intersects(lyrics)
+
+
+@pytest.mark.parametrize("vertical", ["top", "middle", "bottom"])
+def test_a_line_too_tall_for_any_area_starts_on_the_screen(overlay, vertical):
+    overlay.resize(800, 600)
+    overlay.cfg.update(mode="edit", vertical=vertical, scale=2.5)
+    overlay.reset_layout()
+    line = model.Line(1.0, "Je marche seul dans la nuit " * 9)
+    assert overlay.place_line(line, []).rect.top() >= 0
+
+
+def test_a_line_taller_than_the_middle_area_is_not_cut_at_the_bottom(overlay):
+    overlay.resize(800, 600)
+    overlay.cfg.update(mode="edit", vertical="middle", scale=2.5)
+    overlay.reset_layout()
+    line = model.Line(1.0, "Je marche seul dans la nuit " * 4)
+    rect = overlay.place_line(line, []).rect
+    assert rect.height() > 300
+    assert overlay.rect().contains(rect.toAlignedRect())
