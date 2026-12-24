@@ -53,7 +53,11 @@ HIDE_AFTER = 3.0
 
 CARD_TIME = 4.5
 
-FLASH_CENTERS = {"top": 0.58, "middle": 0.16, "bottom": 0.42}
+FLASH_CENTERS_AWAY_FROM_LYRICS = {
+    "top": 0.58,
+    "middle": 0.16,
+    "bottom": 0.42,
+}
 
 TRANSLATION_ROWS = 3
 
@@ -638,11 +642,7 @@ class Overlay(QWidget):
             if score == 0:
                 break
         if best is None:
-            r, mul, maxw = (
-                QRectF(margin, margin, 300 * s, 60 * s),
-                1.0,
-                width * 0.3,
-            )
+            r, mul, maxw = self.widest_place(line, margin)
         else:
             _, r, mul, maxw = best
         cx = r.center().x()
@@ -683,13 +683,27 @@ class Overlay(QWidget):
     def vertical(self):
         return self.cfg.get("vertical", "top")
 
-    def scattered_top(self, margin, room, block_height, draw):
+    def widest_place(self, line, margin):
+        room = self.height() * settings.LYRICS_SHARE - margin
+        for mul in (1.0, 0.78, 0.62):
+            maxw = (self.width() - 2 * margin) / mul
+            bw, bh = (side * mul for side in self.block_size(line, maxw))
+            if bh <= room:
+                break
+        rect = QRectF(margin, self.top_in_area(margin, bh), bw, bh)
+        return rect, mul, maxw
+
+    def top_in_area(self, top, block_height):
         height = self.height()
-        near_edge = margin + room * draw**1.6
         return {
-            "middle": (height - room - block_height) / 2 + room * draw,
-            "bottom": height - block_height - near_edge,
-        }.get(self.vertical(), near_edge)
+            "middle": top + height * (1 - settings.LYRICS_SHARE) / 2,
+            "bottom": height - block_height - top,
+        }.get(self.vertical(), top)
+
+    def scattered_top(self, margin, room, block_height, draw):
+        if self.vertical() == "middle":
+            return (self.height() - room - block_height) / 2 + room * draw
+        return self.top_in_area(margin + room * draw**1.6, block_height)
 
     def column_tops(self, margin, band_height, line_height):
         height, step = self.height(), 12 * self.cfg["scale"]
@@ -835,7 +849,8 @@ class Overlay(QWidget):
             w, h = w100 * px / 100, h100 * px / 100
             return font_for(px), QRectF(
                 (width - w) / 2,
-                height * FLASH_CENTERS[self.vertical()] - h / 2,
+                height * FLASH_CENTERS_AWAY_FROM_LYRICS[self.vertical()]
+                - h / 2,
                 w,
                 h,
             )
@@ -853,7 +868,7 @@ class Overlay(QWidget):
             y = m
             while y + h <= height * settings.LYRICS_SHARE:
                 for x in xs:
-                    r = QRectF(x, y, w, h)
+                    r = QRectF(x, self.top_in_area(y, h), w, h)
                     pad = r.adjusted(-12, -8, 12, 8)
                     if not any(
                         pad.intersects(z) for z in self.zones

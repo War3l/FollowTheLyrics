@@ -91,3 +91,17 @@ def test_save_then_load_round_trips(config_path):
 )
 def test_app_label(app_id, label):
     assert settings.app_label(app_id) == label
+
+
+@pytest.mark.parametrize(
+    ("saved", "loaded"),
+    [
+        ({}, "top"),
+        ({"vertical": "diagonal"}, "top"),
+        ({"vertical": "bottom"}, "bottom"),
+    ],
+)
+def test_load_config_reads_the_vertical_position(config_path, saved, loaded):
+    config_path.write_text(json.dumps(saved), encoding="utf-8")
+
+    assert settings.load_config()["vertical"] == loaded

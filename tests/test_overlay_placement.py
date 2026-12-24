@@ -62,10 +62,13 @@ def test_hidden_overlay_is_not_placed_on_screen_change(overlay):
     assert overlay.windowing.placed == []
 
 
+LYRICS_AREAS = [("top", 0.0, 0.5), ("middle", 0.25, 0.75), ("bottom", 0.5, 1.0)]
+
+
 @pytest.mark.parametrize("mode", ["classic", "edit", "typewriter"])
 @pytest.mark.parametrize(
     ("vertical", "highest", "lowest"),
-    [("top", 0.0, 0.56), ("middle", 0.2, 0.8), ("bottom", 0.44, 1.0)],
+    LYRICS_AREAS,
 )
 def test_lines_stay_in_the_chosen_part_of_the_screen(
     overlay, mode, vertical, highest, lowest
@@ -92,3 +95,40 @@ def test_the_column_moves_away_from_a_forbidden_zone(overlay, vertical):
     moved = overlay.column_band()
     assert not moved.intersects(overlay.zones[0])
     assert overlay.rect().contains(moved.toAlignedRect())
+
+
+@pytest.mark.parametrize(("vertical", "highest", "lowest"), LYRICS_AREAS)
+def test_a_line_too_big_for_its_area_stays_on_that_side(
+    overlay, vertical, highest, lowest
+):
+    overlay.resize(800, 600)
+    overlay.cfg.update(mode="edit", vertical=vertical, scale=1.6)
+    overlay.reset_layout()
+    line = model.Line(1.0, "Je marche seul dans la nuit et personne ne me voit")
+    for _ in range(20):
+        rect = overlay.place_line(line, []).rect
+        assert 600 * highest <= rect.center().y() <= 600 * lowest
+        assert overlay.rect().contains(rect.toAlignedRect())
+
+
+@pytest.mark.parametrize(("vertical", "highest", "lowest"), LYRICS_AREAS)
+def test_the_huge_title_in_game_stays_with_the_lyrics(
+    overlay, vertical, highest, lowest
+):
+    overlay.resize(1920, 1080)
+    overlay.cfg.update(vertical=vertical)
+    _font, rect = overlay.flash_place("MONTE LE SON", in_game=True)
+    assert rect.top() >= 1080 * highest
+    assert rect.bottom() <= 1080 * lowest
+
+
+@pytest.mark.parametrize(("vertical", "highest", "lowest"), LYRICS_AREAS)
+def test_the_huge_title_out_of_game_leaves_the_lyrics_readable(
+    overlay, vertical, highest, lowest
+):
+    overlay.resize(1920, 1080)
+    overlay.cfg.update(vertical=vertical)
+    _font, rect = overlay.flash_place("MONTE LE SON", in_game=False)
+    lyrics = QRectF(0, 1080 * highest, 1920, 1080 * (lowest - highest))
+    assert overlay.rect().contains(rect.toAlignedRect())
+    assert rect.intersected(lyrics).height() <= 1080 * 0.03

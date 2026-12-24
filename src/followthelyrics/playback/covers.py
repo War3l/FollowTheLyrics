@@ -2,14 +2,15 @@ from followthelyrics.playback import track
 
 READS = (0.8, 1.6, 2.4, 3.5, 6.0, 10.0, 20.0, 40.0)
 SETTLED = 3.5
-BUDGET = 10.0
+SLOW = 0.3
+SLOW_READS = 2
 
 
 class CoverWatch:
     def __init__(self):
         self._started = 0.0
         self._step = len(READS)
-        self._spent = 0.0
+        self._slow_reads = 0
         self._album = ""
         self._shown: bytes | None = None
         self._previous: bytes | None = None
@@ -21,7 +22,7 @@ class CoverWatch:
             self._previous_album = self._album
         self._started = now
         self._step = 0
-        self._spent = 0.0
+        self._slow_reads = 0
         self._album = np.album
         self._shown = None
 
@@ -34,12 +35,10 @@ class CoverWatch:
         self, data: bytes | None, began: float, ended: float
     ) -> bytes | None:
         elapsed = began - self._started
-        while self._step < len(READS) and READS[self._step] <= elapsed:
-            self._step += 1
-        self._spent += ended - began
-        if self._spent >= BUDGET:
-            self._stop()
-        if not data:
+        self._skip_reads_until(elapsed)
+        if ended - began > SLOW:
+            self._spare_the_loop()
+        if not data or self._belongs_to_another_album(data):
             return None
         settled = elapsed >= SETTLED
         doubtful = self._may_be_left_over(data)
@@ -52,9 +51,29 @@ class CoverWatch:
         self._shown = data
         return data
 
+    def _skip_reads_until(self, elapsed: float):
+        while self._step < len(READS) and READS[self._step] <= elapsed:
+            self._step += 1
+
+    def _spare_the_loop(self):
+        self._slow_reads += 1
+        if self._slow_reads >= SLOW_READS:
+            self._stop()
+        while self._step < len(READS) and READS[self._step] < SETTLED:
+            self._step += 1
+
+    def _belongs_to_another_album(self, data: bytes) -> bool:
+        return (
+            data == self._previous
+            and self._both_albums_known()
+            and self._album != self._previous_album
+        )
+
     def _may_be_left_over(self, data: bytes) -> bool:
-        same_album = bool(self._album) and self._album == self._previous_album
-        return data == self._previous and not same_album
+        return data == self._previous and not self._both_albums_known()
+
+    def _both_albums_known(self) -> bool:
+        return bool(self._album and self._previous_album)
 
     def _stop(self):
         self._step = len(READS)
