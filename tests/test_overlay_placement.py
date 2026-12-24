@@ -4,6 +4,7 @@ import pytest
 from PyQt6.QtCore import QRectF
 from PyQt6.QtGui import QFontInfo
 from PyQt6.QtGui import QFontMetricsF
+from PyQt6.QtGui import QTransform
 from PyQt6.QtWidgets import QApplication
 
 from followthelyrics import fonts
@@ -125,9 +126,13 @@ def test_the_huge_title_in_game_stays_with_the_lyrics(
     assert rect.bottom() <= 1080 * lowest
 
 
+TILTS_WITH_ALLOWED_OVERLAP = [(-3, 0.04), (0, 0.0), (3, 0.04)]
+
+
+@pytest.mark.parametrize(("tilt", "allowed_share"), TILTS_WITH_ALLOWED_OVERLAP)
 @pytest.mark.parametrize(("vertical", "highest", "lowest"), LYRICS_AREAS)
 def test_the_huge_title_out_of_game_leaves_the_lyrics_readable(
-    overlay, vertical, highest, lowest
+    overlay, vertical, highest, lowest, tilt, allowed_share
 ):
     overlay.resize(1920, 1080)
     overlay.cfg.update(vertical=vertical)
@@ -135,10 +140,18 @@ def test_the_huge_title_out_of_game_leaves_the_lyrics_readable(
     metrics = QFontMetricsF(font)
     letters = metrics.tightBoundingRect("MONTE LE SON")
     letters.translate(rect.left(), rect.top() + metrics.ascent())
+    center = rect.center()
+    tilted = (
+        QTransform()
+        .translate(center.x(), center.y())
+        .rotate(tilt)
+        .translate(-center.x(), -center.y())
+        .mapRect(letters)
+    )
     lyrics = QRectF(0, 1080 * highest, 1920, 1080 * (lowest - highest))
     assert QFontInfo(font).family() == fonts.BUNDLED
-    assert overlay.rect().contains(rect.toAlignedRect())
-    assert not letters.intersects(lyrics)
+    assert overlay.rect().contains(tilted.toAlignedRect())
+    assert tilted.intersected(lyrics).height() <= 1080 * allowed_share
 
 
 @pytest.mark.parametrize("vertical", ["top", "middle", "bottom"])
@@ -150,9 +163,12 @@ def test_a_line_too_tall_for_any_area_starts_on_the_screen(overlay, vertical):
     assert overlay.place_line(line, []).rect.top() >= 0
 
 
-def test_a_line_taller_than_the_middle_area_is_not_cut_at_the_bottom(overlay):
+@pytest.mark.parametrize("vertical", ["top", "middle", "bottom"])
+def test_a_line_taller_than_its_area_is_not_cut_by_the_screen(
+    overlay, vertical
+):
     overlay.resize(800, 600)
-    overlay.cfg.update(mode="edit", vertical="middle", scale=2.5)
+    overlay.cfg.update(mode="edit", vertical=vertical, scale=2.5)
     overlay.reset_layout()
     line = model.Line(1.0, "Je marche seul dans la nuit " * 4)
     rect = overlay.place_line(line, []).rect
