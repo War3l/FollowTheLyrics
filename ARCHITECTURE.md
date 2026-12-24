@@ -61,6 +61,7 @@ src/followthelyrics/
 ├── playback/
 │   ├── track.py     NowPlaying: the current track
 │   ├── sites.py     recognises the browser's site, ignores videos and streams
+│   ├── covers.py    when to read the cover, and whether it is the right one
 │   ├── audio.py     audio output choice and beat detection
 │   └── worker.py    Qt threads: MediaWorker (track, lyrics, cover), BeatBridge
 ├── overlay/

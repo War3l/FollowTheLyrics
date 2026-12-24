@@ -53,7 +53,11 @@ HIDE_AFTER = 3.0
 
 CARD_TIME = 4.5
 
-UPPER = 0.5
+FLASH_CENTERS_AWAY_FROM_LYRICS = {
+    "top": 0.58,
+    "middle": 0.16,
+    "bottom": 0.41,
+}
 
 TRANSLATION_ROWS = 3
 
@@ -582,7 +586,7 @@ class Overlay(QWidget):
         s = self.cfg["scale"]
         rng = self.rng
         margin = 26 * s
-        top_limit = height * UPPER
+        share = height * settings.LYRICS_SHARE
         chorus = line.chorus
         best = None
         for attempt in range(200):
@@ -604,10 +608,10 @@ class Overlay(QWidget):
                 bw, bh = bw * mul, bh * mul
             else:
                 mul, maxw, bw, bh = 1.0, 0, 90 * s, 34 * s
-            room = top_limit - margin - bh
+            room = share - margin - bh
             if bw > width - 2 * margin or room < 0:
                 continue
-            y = margin + room * (rng.random() ** 1.6)
+            y = self.scattered_top(margin, room, bh, rng.random())
             r = QRectF(rng.uniform(margin, width - margin - bw), y, bw, bh)
             padded = r.adjusted(-20 * s, -14 * s, 20 * s, 14 * s)
             score = (
@@ -638,11 +642,7 @@ class Overlay(QWidget):
             if score == 0:
                 break
         if best is None:
-            r, mul, maxw = (
-                QRectF(margin, margin, 300 * s, 60 * s),
-                1.0,
-                width * 0.3,
-            )
+            r, mul, maxw = self.widest_place(line, margin)
         else:
             _, r, mul, maxw = best
         cx = r.center().x()
@@ -680,10 +680,55 @@ class Overlay(QWidget):
             tilt={"left": 1, "right": -1}.get(align, 0) * rng.uniform(26, 34),
         )
 
+    def vertical(self):
+        return self.cfg.get("vertical", "top")
+
+    def widest_place(self, line, margin):
+        room = self.height() * settings.LYRICS_SHARE - margin
+        for mul in (1.0, 0.78, 0.62):
+            maxw = (self.width() - 2 * margin) / mul
+            bw, bh = (side * mul for side in self.block_size(line, maxw))
+            if bh <= room:
+                break
+        lowest = self.height() - margin - bh
+        top = max(margin, min(self.top_in_area(margin, bh), lowest))
+        return QRectF(margin, top, bw, bh), mul, maxw
+
+    def top_in_area(self, top, block_height):
+        height = self.height()
+        return {
+            "middle": top + height * (1 - settings.LYRICS_SHARE) / 2,
+            "bottom": height - block_height - top,
+        }.get(self.vertical(), top)
+
+    def scattered_top(self, margin, room, block_height, draw):
+        if self.vertical() == "middle":
+            return (self.height() - room - block_height) / 2 + room * draw
+        return self.top_in_area(margin + room * draw**1.6, block_height)
+
+    def column_tops(self, margin, band_height, line_height):
+        height, step = self.height(), 12 * self.cfg["scale"]
+        reach = (
+            height * settings.LYRICS_SHARE + line_height - margin - band_height
+        )
+        shifts = [k * step for k in range(int(max(0.0, reach) / step) + 1)]
+        if self.vertical() == "bottom":
+            lowest = height - margin - band_height
+            return [lowest - shift for shift in shifts]
+        if self.vertical() == "middle":
+            centered = (height - band_height) / 2
+            return [
+                centered + way * shift
+                for shift in shifts
+                if shift <= reach / 2
+                for way in (1, -1)
+            ]
+        return [margin + shift for shift in shifts]
+
     def column_band(self):
         if self._band is not None:
             return self._band
-        width, height = self.width(), self.height()
+        width = self.width()
         s = self.cfg["scale"]
         m = 36 * s
         lh = QFontMetricsF(self.main_font()).height() * 1.05
@@ -691,14 +736,13 @@ class Overlay(QWidget):
         mw = width * 0.36
         pos = self.cfg.get("position", "left")
         x = {"left": m, "right": width - m - mw}.get(pos, (width - mw) / 2)
-        best = QRectF(x, m, mw, band_h)
-        y = m
-        while y + band_h <= height * UPPER + lh:
-            r = QRectF(x, y, mw, band_h)
-            if not any(r.intersects(z) for z in self.zones):
-                best = r
-                break
-            y += 12 * s
+        spots = [
+            QRectF(x, y, mw, band_h) for y in self.column_tops(m, band_h, lh)
+        ]
+        best = next(
+            (r for r in spots if not any(r.intersects(z) for z in self.zones)),
+            spots[0],
+        )
         self._band = best
         return best
 
@@ -805,7 +849,11 @@ class Overlay(QWidget):
             px = min(height * 0.26, 100 * width * 0.84 / w100)
             w, h = w100 * px / 100, h100 * px / 100
             return font_for(px), QRectF(
-                (width - w) / 2, height * 0.58 - h / 2, w, h
+                (width - w) / 2,
+                height * FLASH_CENTERS_AWAY_FROM_LYRICS[self.vertical()]
+                - h / 2,
+                w,
+                h,
             )
         m = 24 * self.cfg["scale"]
         busy = [e["place"].rect for e in (self.cur, self.prev) if e]
@@ -819,9 +867,9 @@ class Overlay(QWidget):
                 key=lambda x: abs(x + w / 2 - width / 2),
             )
             y = m
-            while y + h <= height * UPPER:
+            while y + h <= height * settings.LYRICS_SHARE:
                 for x in xs:
-                    r = QRectF(x, y, w, h)
+                    r = QRectF(x, self.top_in_area(y, h), w, h)
                     pad = r.adjusted(-12, -8, 12, 8)
                     if not any(
                         pad.intersects(z) for z in self.zones
@@ -1978,6 +2026,7 @@ class Overlay(QWidget):
                 info.get("nom", ""),
             )
         p.setPen(QPen(QColor(120, 200, 255, 160), 1.5, Qt.PenStyle.DashLine))
-        y = self.height() * UPPER
-        p.drawLine(QPointF(0, y), QPointF(self.width(), y))
+        for border in settings.LYRICS_BORDERS[self.vertical()]:
+            y = self.height() * border
+            p.drawLine(QPointF(0, y), QPointF(self.width(), y))
         p.restore()

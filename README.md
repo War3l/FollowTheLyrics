@@ -54,12 +54,13 @@ place (same file, same shortcuts, same settings) and restarts the app.
 ## The panel
 - **Now playing**: cover, title, artist, progress, **WORD BY WORD** / **LINE** badge, sung line and translation.
 - **Display mode**:
-  - **Classic**: lines scroll at the top left, centre or right.
-  - **Edit**: each line pops up at a different spot in the upper half.
+  - **Classic**: lines scroll on the left, in the centre or on the right.
+  - **Edit**: each line pops up at a different spot in the chosen part of the screen.
   - **Typewriter**: letters are typed as they are sung, with a cursor.
+  - **Vertical position**: top (default), middle or bottom of the screen, in every mode.
 - **Look**: album colours or bright white, animation (kinetic, karaoke, simple), size, font (search + preview).
 - **Options**: French translation, pulse on the beat, cover card, particles, demo mode, start with Windows (quietly, near the clock).
-- **Huge title**: when the singer says the track's title, it shows very large (at most once every 20 s). Out of game: almost the whole screen. In game: in a free area of the upper half. Setting: Always / Out of game / Never.
+- **Huge title**: when the singer says the track's title, it shows very large (at most once every 20 s). Out of game: almost the whole screen. In game: in a free area of the chosen part of the screen. Setting: Always / Out of game / Never.
 - **Music sources**: tick the apps to follow (Spotify, browser…). In a browser, only music sites are followed (YouTube Music, Spotify, SoundCloud…). Media longer than 20 minutes is ignored.
 - **Sync and games**: lyrics offset, detected game, forbidden zones.
 

@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QWidget
 
 from followthelyrics import i18n
 from followthelyrics.config import games
+from followthelyrics.config import settings
 from followthelyrics.ui import widgets
 
 logger = logging.getLogger(__name__)
@@ -26,15 +27,20 @@ logger = logging.getLogger(__name__)
 ACCENT = "#F4F4F2"
 HANDLE = 9
 MIN_SIZE = 0.015
-UPPER = 0.5
+LYRICS_AREA = {
+    "top": "Les paroles s'affichent au-dessus de cette ligne",
+    "middle": "Les paroles s'affichent entre ces deux lignes",
+    "bottom": "Les paroles s'affichent au-dessous de cette ligne",
+}
 
 
 class Canvas(QWidget):
     changed = pyqtSignal()
     selected = pyqtSignal(int)
 
-    def __init__(self):
+    def __init__(self, cfg):
         super().__init__()
+        self.cfg = cfg
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(640, 360)
@@ -214,14 +220,20 @@ class Canvas(QWidget):
                 ),
             )
         p.setPen(QPen(QColor(120, 200, 255, 190), 1.5, Qt.PenStyle.DashLine))
-        y = v.top() + v.height() * UPPER
-        p.drawLine(QPointF(v.left(), y), QPointF(v.right(), y))
+        vertical = self.cfg.get("vertical", "top")
+        borders = [
+            v.top() + v.height() * border
+            for border in settings.LYRICS_BORDERS[vertical]
+        ]
+        for y in borders:
+            p.drawLine(QPointF(v.left(), y), QPointF(v.right(), y))
+        label_top = borders[0] + (-20 if vertical == "top" else 4)
         p.setFont(widgets.ui_font(11))
         p.setPen(QColor(150, 215, 255, 230))
         p.drawText(
-            QRectF(v.left() + 8, y - 20, 400, 18),
+            QRectF(v.left() + 8, label_top, 400, 18),
             Qt.AlignmentFlag.AlignLeft,
-            i18n.tr("Les paroles s'affichent au-dessus de cette ligne"),
+            i18n.tr(LYRICS_AREA[vertical]),
         )
         for i, z in enumerate(self.zones):
             r = self.rect_of(z)
@@ -293,7 +305,7 @@ class ZoneEditor(QWidget):
         top.addWidget(self.btn_del)
         root.addLayout(top)
 
-        self.canvas = Canvas()
+        self.canvas = Canvas(app.cfg)
         self.canvas.changed.connect(self.on_changed)
         self.canvas.selected.connect(self.on_selected)
         root.addWidget(self.canvas, 1)

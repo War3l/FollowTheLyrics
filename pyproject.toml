@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=84.2"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,23 +11,23 @@ dynamic = ["version"]
 dependencies = [
     "PyQt6==6.7.1",
     "PyQt6-Qt6==6.7.3",
-    "numpy>=1.26",
-    "winrt-runtime; sys_platform == 'win32'",
-    "winrt-Windows.Media.Control; sys_platform == 'win32'",
-    "winrt-Windows.Foundation; sys_platform == 'win32'",
-    "winrt-Windows.Storage.Streams; sys_platform == 'win32'",
-    "PyAudioWPatch; sys_platform == 'win32'",
-    "soundcard>=0.4; sys_platform == 'linux'",
+    "numpy>=2.5",
+    "winrt-runtime>=4.2; sys_platform == 'win32'",
+    "winrt-Windows.Media.Control>=4!10.0.28000; sys_platform == 'win32'",
+    "winrt-Windows.Foundation>=4!10.0.28000; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams>=4!10.0.28000; sys_platform == 'win32'",
+    "PyAudioWPatch>=0.2.12.9; sys_platform == 'win32'",
+    "soundcard>=0.4.6; sys_platform == 'linux'",
     "python-xlib>=0.33; sys_platform == 'linux'",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "mypy>=2.4",
-    "pytest>=9.0",
-    "ruff>=0.17",
+    "mypy>=2.5",
+    "pytest>=9.2",
+    "ruff>=0.17.8",
 ]
-build = ["pyinstaller>=6.11"]
+build = ["pyinstaller>=6.22"]
 
 [project.gui-scripts]
 followthelyrics = "followthelyrics.__main__:main"
