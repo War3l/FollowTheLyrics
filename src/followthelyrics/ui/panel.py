@@ -1442,7 +1442,6 @@ class Panel(QWidget):
             i18n.tr("À gauche, au centre ou à droite de l'écran."),
         )
         self.size_slider = QSlider(Qt.Orientation.Horizontal)
-        self.size_slider.setRange(70, 160)
         self.size_slider.setSingleStep(5)
         self.size_slider.setFixedWidth(240)
         self.size_lbl = QLabel()
@@ -1453,7 +1452,7 @@ class Panel(QWidget):
         )
         self.size_slider.valueChanged.connect(self.on_size)
         self.size_slider.sliderReleased.connect(
-            lambda: self.set("scale", self.size_slider.value() / 100)
+            lambda: self.set(self.size_key(), self.size_slider.value() / 100)
         )
         place.add_row(
             i18n.tr("Taille du texte"),
@@ -2179,7 +2178,7 @@ class Panel(QWidget):
     def on_size(self, v):
         self.size_lbl.setText(f"{v} %")
         if not self.size_slider.isSliderDown() and not self._building:
-            self.set("scale", v / 100)
+            self.set(self.size_key(), v / 100)
 
     def refresh_screens(self):
         found = QGuiApplication.screens()
@@ -2230,6 +2229,11 @@ class Panel(QWidget):
 
     def position_key(self):
         return "edit_side" if self.model_active() else "position"
+
+    def size_key(self):
+        if not self.model_active():
+            return "scale"
+        return settings.MODEL_SCALES[self.app.cfg["edit_model"]]
 
     def sync_from_cfg(self):
         cfg = self.app.cfg
@@ -2287,7 +2291,11 @@ class Panel(QWidget):
             styled = cfg["mode"] != "typewriter" and not model
             self.style_row.setEnabled(styled)
             self.style_picker.setEnabled(styled)
-            self.size_slider.setValue(round(cfg["scale"] * 100))
+            low, high = (
+                settings.MODEL_SCALE_RANGE if model else settings.SCALE_RANGE
+            )
+            self.size_slider.setRange(round(low * 100), round(high * 100))
+            self.size_slider.setValue(round(cfg[self.size_key()] * 100))
             self.size_lbl.setText(f"{self.size_slider.value()} %")
             if self.screen_pick is not None and hasattr(
                 self.screen_pick, "set_value"

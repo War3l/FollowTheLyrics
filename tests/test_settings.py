@@ -71,6 +71,25 @@ def test_load_config_resets_unreadable_numbers(config_path):
     assert (cfg["scale"], cfg["offset"]) == (1.0, 0.0)
 
 
+def test_the_edit_models_start_from_the_saved_text_size(config_path):
+    config_path.write_text(json.dumps({"scale": 0.7}), encoding="utf-8")
+    cfg = settings.load_config()
+    assert (cfg["block_scale"], cfg["paper_scale"]) == (0.7, 0.7)
+
+
+def test_the_edit_model_sizes_have_their_own_range(config_path):
+    config_path.write_text(
+        json.dumps({"scale": 1.2, "block_scale": "x", "paper_scale": 0.1}),
+        encoding="utf-8",
+    )
+    cfg = settings.load_config()
+    assert (cfg["scale"], cfg["block_scale"], cfg["paper_scale"]) == (
+        1.2,
+        1.0,
+        0.3,
+    )
+
+
 def test_save_then_load_round_trips(config_path):
     cfg = settings.load_config()
     cfg["position"] = "right"

@@ -627,6 +627,8 @@ class App:
             "mode",
             "edit_model",
             "edit_side",
+            "block_scale",
+            "paper_scale",
             "position",
             "font",
             "translation",

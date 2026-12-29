@@ -480,8 +480,8 @@ class Overlay(QWidget):
     def show_translation(self, line):
         return self.cfg.get("translation", True) and bool(line.translation)
 
-    def translation_rows(self, line, maxw):
-        font = self.small_font(0.5)
+    def translation_rows(self, line, maxw, k=0.5):
+        font = self.small_font(k)
         fm = QFontMetricsF(font)
         limit = max(maxw * 1.2, fm.averageCharWidth() * TRANSLATION_CHARS)
         rows, _, _ = self.wrap_text(line.translation, font, limit)
@@ -551,6 +551,10 @@ class Overlay(QWidget):
         if key not in self._models:
             self._models[key] = kind(self)
         return self._models[key]
+
+    def edit_scale(self):
+        model = self.edit_model()
+        return self.cfg["scale"] if model is None else model.size()
 
     def stacked(self):
         return self.cfg.get("mode") == "edit" and self.cfg.get("stack", True)
@@ -696,41 +700,41 @@ class Overlay(QWidget):
             tilt={"left": 1, "right": -1}.get(align, 0) * rng.uniform(26, 34),
         )
 
-    def model_place(self, line, model):
+    def model_spot(self, w, h):
         width, height = self.width(), self.height()
         side = self.cfg.get("edit_side", "right")
         sides = [side, *(k for k in ("right", "left", "center") if k != side)]
         middles = {"left": 0.245, "center": 0.5, "right": 0.755}
-        full_w, full_h = model.box()
         card = self.card_rect() if self.card_visible() else None
-        best = None
-        for shrink in (1.0, 0.8, 0.62):
-            w, h = full_w * shrink, full_h * shrink
-            for name in sides:
-                half = w / 2 / width + 0.015
-                x = min(max(middles[name], half), 1 - half)
-                for y in (0.46, 0.4, 0.34, 0.28, 0.54, 0.62):
-                    if (y - 0.01) * height < h / 2:
-                        continue
-                    r = QRectF(x * width - w / 2, y * height - h / 2, w, h)
-                    score = sum(
-                        effects.area(r.intersected(z)) for z in self.zones
-                    )
-                    if card is not None:
-                        score += effects.area(r.intersected(card)) * 0.2
-                    if best is None or score < best[0]:
-                        best = (score, r)
-                    if score == 0:
-                        break
-                if best is not None and best[0] == 0:
-                    break
-            if best is not None and best[0] == 0:
-                break
-        rect = (
-            best[1]
-            if best is not None
-            else QRectF((width - full_w) / 2, 0, full_w, full_h)
+        best = (math.inf, QRectF((width - w) / 2, 0, w, h))
+        for name in sides:
+            half = w / 2 / width + 0.015
+            x = min(max(middles[name], half), 1 - half)
+            for y in (0.46, 0.4, 0.34, 0.28, 0.54, 0.62):
+                if (y - 0.01) * height < h / 2:
+                    continue
+                r = QRectF(x * width - w / 2, y * height - h / 2, w, h)
+                score = sum(effects.area(r.intersected(z)) for z in self.zones)
+                if card is not None:
+                    score += effects.area(r.intersected(card)) * 0.2
+                if score < best[0]:
+                    best = (score, r)
+                if score == 0:
+                    return best
+        return best
+
+    def model_place(self, line, model):
+        size = model.size()
+        _, rect, fit = min(
+            ((*self.model_spot(*model.box(k)), k) for k in (1.0, 0.8, 0.62)),
+            key=lambda found: found[0],
         )
+        if size > 1:
+            _, rect = self.model_spot(*model.box(fit * size))
+        elif size < 1:
+            middle = rect.center()
+            rect.setSize(rect.size() * size)
+            rect.moveCenter(middle)
         idx = next(i for i, one in enumerate(self.lines) if one is line)
         return SimpleNamespace(
             rect=rect,
@@ -776,7 +780,10 @@ class Overlay(QWidget):
             p.restore()
 
     def draw_model_translation(self, p, line, place, pos):
-        font, fm, texts = self.translation_rows(line, place.rect.width())
+        size = max(0.7, self.edit_scale())
+        font, fm, texts = self.translation_rows(
+            line, place.rect.width(), 0.5 * size / self.cfg["scale"]
+        )
         fade = animation.clamp((pos - line.time) / 0.3) * animation.clamp(
             1 - (pos - place.plan.leave) / 0.2
         )
@@ -1346,7 +1353,7 @@ class Overlay(QWidget):
         p.restore()
 
     def draw_dots(self, p, align):
-        s = self.cfg["scale"]
+        s = self.edit_scale()
         t = self.clock()
         r, step = 6 * s, 22 * s
         total = step * 2

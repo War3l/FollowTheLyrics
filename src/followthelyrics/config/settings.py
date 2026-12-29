@@ -156,11 +156,19 @@ RECOMMENDED_FONTS = [
     "Trebuchet MS",
 ]
 
+MODEL_SCALES = {"block": "block_scale", "paper": "paper_scale"}
+
+SCALE_RANGE = (0.7, 1.6)
+
+MODEL_SCALE_RANGE = (0.3, 1.6)
+
 DEFAULTS: dict[str, Any] = {
     "mode": "edit",
     "edit_model": "original",
     "edit_side": "right",
     "block_album": False,
+    "block_scale": 1.0,
+    "paper_scale": 1.0,
     "position": "left",
     "color": "album",
     "font": "Segoe UI Variable Display",
@@ -199,6 +207,9 @@ def load_config():
         cfg.update(saved)
         if "lang" not in saved:
             cfg["lang"] = "fr"
+        for key in MODEL_SCALES.values():
+            if key not in saved:
+                cfg[key] = saved.get("scale", DEFAULTS[key])
     except (OSError, ValueError, TypeError):
         pass
     if cfg.get("lang") not in ("en", "fr", "es", "zh", "ru", "ja"):
@@ -224,10 +235,17 @@ def load_config():
         if cfg.get(key) not in allowed:
             cfg[key] = DEFAULTS[key]
     try:
-        cfg["scale"] = min(1.6, max(0.7, float(cfg["scale"])))
+        low, high = SCALE_RANGE
+        cfg["scale"] = min(high, max(low, float(cfg["scale"])))
         cfg["offset"] = float(cfg["offset"])
     except (TypeError, ValueError):
         cfg["scale"], cfg["offset"] = 1.0, 0.0
+    low, high = MODEL_SCALE_RANGE
+    for key in MODEL_SCALES.values():
+        try:
+            cfg[key] = min(high, max(low, float(cfg[key])))
+        except (TypeError, ValueError):
+            cfg[key] = DEFAULTS[key]
     if not isinstance(cfg.get("modern_ui"), bool):
         cfg["modern_ui"] = False
     if not isinstance(cfg.get("screen"), str):

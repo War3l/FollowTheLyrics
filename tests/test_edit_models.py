@@ -130,6 +130,48 @@ def test_the_block_avoids_forbidden_zones(make):
     assert not rect.intersects(o.zones[0])
 
 
+def extent(o, kind):
+    heights = []
+    for line in o.lines:
+        if not line.text:
+            continue
+        plan = o.place_line(line, []).plan
+        box = list(edit_models.bounds_until(plan.pieces))[-1]
+        unit = plan.unit if kind == "paper" else plan.views[-1][2]
+        heights.append(box.height() * unit)
+    return sum(heights) / len(heights)
+
+
+@pytest.mark.parametrize("game", ["", *games.DEFAULT_PROFILES["jeux"]])
+@pytest.mark.parametrize("kind", list(edit_models.MODELS))
+def test_the_size_setting_always_changes_the_size(make, kind, game):
+    key = settings.MODEL_SCALES[kind]
+    o, _ = make(kind)
+    if game:
+        o.set_profile(game, games.DEFAULT_PROFILES["jeux"][game])
+    found = {}
+    for size in (0.3, 0.7, 1.0, 1.3, 1.6):
+        o.cfg[key] = size
+        found[size] = extent(o, kind)
+    assert found[0.3] == pytest.approx(0.3 * found[1.0], rel=0.02)
+    assert found[0.7] == pytest.approx(0.7 * found[1.0], rel=0.02)
+    assert found[1.3] > 1.15 * found[1.0]
+    assert found[1.6] > 1.1 * found[1.3]
+
+
+@pytest.mark.parametrize("kind", list(edit_models.MODELS))
+def test_a_small_model_still_plays_with_a_translation(make, kind):
+    o, clock = make(
+        kind, translation=True, **{settings.MODEL_SCALES[kind]: 0.3}
+    )
+    seen = 0
+    while clock.now < 12:
+        clock.now += 0.1
+        o.tick(0.1)
+        seen += painted(paint(o))
+    assert seen > 60
+
+
 def test_words_without_timing_are_spread_over_the_line():
     line = model.Line(10.0, "one two three")
     words = edit_models.tokens(line.text)

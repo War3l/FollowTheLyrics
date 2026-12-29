@@ -139,6 +139,7 @@ def bounds_until(pieces):
 
 
 class EditModel:
+    scale_key = "scale"
     exit_time = 0.3
     lead = 0.0
     width_share = 0.3
@@ -147,12 +148,14 @@ class EditModel:
     def __init__(self, overlay):
         self.overlay = overlay
 
-    def box(self):
+    def size(self):
+        return self.overlay.cfg[self.scale_key]
+
+    def box(self, size):
         o = self.overlay
-        s = o.cfg["scale"]
         return (
-            min(o.width() * 0.9, o.width() * self.width_share * s),
-            min(o.height() * 0.85, o.height() * self.height_share * s),
+            min(o.width() * 0.9, o.width() * self.width_share * size),
+            min(o.height() * 0.85, o.height() * self.height_share * size),
         )
 
     def words(self, idx):
@@ -197,6 +200,7 @@ class EditModel:
 
 
 class BlockModel(EditModel):
+    scale_key = "block_scale"
     exit_time = 0.17
     lead = 0.12
 
@@ -448,7 +452,7 @@ class BlockModel(EditModel):
         rng = random.Random(seed)
         pieces = self.layout(words, rng)
         width, height = room
-        most = self.overlay.height() * 0.06 * self.overlay.cfg["scale"]
+        most = self.overlay.height() * 0.06 * self.size()
         views = []
         for box in bounds_until(pieces):
             fit = min(width / box.width(), height / box.height(), most)
@@ -646,10 +650,11 @@ class BlockModel(EditModel):
 
 
 class PaperModel(EditModel):
+    scale_key = "paper_scale"
     exit_time = 0.8
     lead = 0.08
-    width_share = 0.31
-    height_share = 0.56
+    width_share = 0.21
+    height_share = 0.38
 
     def __init__(self, overlay):
         super().__init__(overlay)
@@ -735,7 +740,7 @@ class PaperModel(EditModel):
             y += tall + rng.uniform(0.2, 0.42)
         whole = list(bounds_until(pieces))[-1]
         unit = min(
-            self.overlay.height() * 0.078 * self.overlay.cfg["scale"],
+            self.overlay.height() * 0.053 * self.size(),
             room[0] / whole.width(),
             room[1] / whole.height(),
         )
