@@ -160,6 +160,7 @@ DEFAULTS: dict[str, Any] = {
     "mode": "edit",
     "edit_model": "original",
     "edit_side": "right",
+    "block_album": False,
     "position": "left",
     "color": "album",
     "font": "Segoe UI Variable Display",

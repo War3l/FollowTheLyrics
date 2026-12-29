@@ -364,6 +364,13 @@ TEXTS: dict[str, tuple[str, str, str, str, str]] = {
         "Шаблон режима Edit",
         "Editモードのテンプレート",
     ),
+    "Les mots en gras prennent les couleurs de la pochette. Désactivé, tout reste blanc.": (
+        "Bold words take the colours of the cover. When off, everything stays white.",
+        "Las palabras en negrita toman los colores de la portada. Desactivado, todo queda en blanco.",
+        "粗体字会使用封面的颜色。关闭时全部保持白色。",
+        "Жирные слова окрашиваются в цвета обложки. Если выключено, всё остаётся белым.",
+        "太字の単語がジャケットの色になります。オフのときはすべて白のままです。",
+    ),
     "Bloc et Papier découpé ont leur propre police, leurs couleurs et leur animation.": (
         "Block and Paper cutout have their own font, colours and animation.",
         "Bloque y Papel recortado tienen su propia fuente, colores y animación.",

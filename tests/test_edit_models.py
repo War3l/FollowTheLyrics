@@ -3,6 +3,7 @@ import random
 import pytest
 from PyQt6.QtCore import QRectF
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
 from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtWidgets import QWidget
@@ -142,6 +143,45 @@ def test_long_chinese_and_japanese_lines_are_split():
     parts = edit_models.tokens("\u6b4c" * 10)
     assert [len(text) for text, _ in parts] == [4, 4, 2]
     assert [at for _, at in parts] == [0, 4, 8]
+
+
+def colourful(image):
+    data = image.constBits().asstring(image.sizeInBytes())
+    return any(
+        max(data[i : i + 3]) - min(data[i : i + 3]) > 40
+        for i in range(0, len(data), 4)
+    )
+
+
+def play(o, clock, seconds):
+    while clock.now < seconds:
+        clock.now += 1 / 30
+        o.tick(1 / 30)
+
+
+@pytest.mark.parametrize("album", [False, True])
+def test_the_block_takes_the_album_colours_only_when_asked(make, album):
+    assert settings.DEFAULTS["block_album"] is False
+    o, clock = make("block", **({"block_album": True} if album else {}))
+    o.accent = [QColor(255, 60, 40), QColor(60, 90, 255), QColor(255, 180, 60)]
+    seen = False
+    while clock.now < 12:
+        play(o, clock, clock.now + 0.5)
+        seen = seen or colourful(paint(o))
+    assert seen is album
+
+
+def test_sliced_words_keep_the_album_colours(make):
+    o, _ = make("block", block_album=True)
+    o.accent = [QColor(255, 60, 40), QColor(60, 90, 255), QColor(255, 180, 60)]
+    block = o.edit_model()
+    heavy, _, _ = block.stamp("NIGHT", True, block.ink(True, 2.0))
+    light, _, _ = block.stamp("NIGHT", False, block.ink(False, 2.0))
+    assert colourful(heavy)
+    assert not colourful(light)
+    o.accent = [QColor(40, 220, 90), QColor(240, 220, 40), QColor(40, 200, 240)]
+    other, _, _ = block.stamp("NIGHT", True, block.ink(True, 2.0))
+    assert other != heavy
 
 
 def test_an_unknown_model_falls_back_to_the_original(make):

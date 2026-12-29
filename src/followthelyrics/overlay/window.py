@@ -413,16 +413,16 @@ class Overlay(QWidget):
         return self.accent
 
     def fill_brush(self, x0, roww, chorus):
-        cols = self.colors()
         if self.cfg.get("color") == "white":
-            return QBrush(cols[0])
-        g = QLinearGradient(QPointF(x0, 0), QPointF(x0 + max(roww, 1), 0))
+            return QBrush(self.colors()[0])
+        return self.album_brush(x0, max(roww, 1), 0.26 if chorus else 0.12)
+
+    def album_brush(self, x0, width, lift):
+        g = QLinearGradient(QPointF(x0, 0), QPointF(x0 + width, 0))
         white = QColor(255, 255, 255)
-        key = tuple((c.red(), c.green(), c.blue()) for c in cols)
+        key = tuple((c.red(), c.green(), c.blue()) for c in self.accent)
         for pos, rgb in colors.ramp(key):
-            g.setColorAt(
-                pos, effects.mix(QColor(*rgb), white, 0.26 if chorus else 0.12)
-            )
+            g.setColorAt(pos, effects.mix(QColor(*rgb), white, lift))
         return QBrush(g)
 
     def outline_pen(self):
@@ -1353,7 +1353,8 @@ class Overlay(QWidget):
         x0 = {"left": r, "right": -total - r}.get(align, -total / 2)
         p.setPen(Qt.PenStyle.NoPen)
         beat = self.beat_pulse()
-        cols = self.colors()
+        model = self.edit_model()
+        cols = self.colors() if model is None else model.dot_colors()
         for k in range(3):
             pulse = 0.5 + 0.5 * math.sin(t * 4 - k * 0.9)
             c = QColor(cols[k])

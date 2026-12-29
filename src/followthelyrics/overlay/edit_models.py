@@ -192,6 +192,9 @@ class EditModel:
     def gone(self, plan, pos):
         return pos > plan.leave + self.exit_time
 
+    def dot_colors(self):
+        return self.overlay.colors()
+
 
 class BlockModel(EditModel):
     exit_time = 0.17
@@ -563,7 +566,7 @@ class BlockModel(EditModel):
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.setOpacity(opacity * alpha * 0.42)
         p.drawImage(place, image)
-        brush = QBrush(QColor(255, 255, 255))
+        brush = self.ink(piece.heavy, width)
         if self.overlay.addon_manager is not None:
             brush, _ = self.overlay.addon_manager.text_style(brush, 0.0)
         if trail and rest > 0.02:
@@ -579,8 +582,26 @@ class BlockModel(EditModel):
             p.fillPath(path, brush)
         p.restore()
 
-    def stamp(self, text, heavy, color):
-        key = (text, heavy, color.rgba())
+    def dot_colors(self):
+        if self.overlay.cfg.get("block_album"):
+            return self.overlay.accent
+        return [QColor(255, 255, 255)] * 3
+
+    def ink(self, heavy, width):
+        if heavy and self.overlay.cfg.get("block_album"):
+            return self.overlay.album_brush(0.0, width, 0.12)
+        return QBrush(QColor(255, 255, 255))
+
+    def stamp(self, text, heavy, brush):
+        gradient = brush.gradient()
+        if gradient is not None:
+            look = tuple((at, c.rgba()) for at, c in gradient.stops())
+        elif brush.style() == Qt.BrushStyle.SolidPattern:
+            look = brush.color().rgba()
+        else:
+            brush = QBrush(QColor(255, 255, 255))
+            look = brush.color().rgba()
+        key = (text, heavy, look)
         hit = self._stamps.get(key)
         if hit is not None:
             self._stamps.move_to_end(key)
@@ -598,7 +619,7 @@ class BlockModel(EditModel):
         qp.setRenderHint(QPainter.RenderHint.Antialiasing)
         qp.translate(2, 2 - box.top() * cap)
         qp.scale(cap, cap)
-        qp.fillPath(path, color)
+        qp.fillPath(path, brush)
         qp.end()
         self._stamps[key] = (image, box.top() - 2 / cap, 1 / cap)
         if len(self._stamps) > SPRITE_CACHE:
@@ -606,10 +627,7 @@ class BlockModel(EditModel):
         return self._stamps[key]
 
     def draw_sliced(self, p, piece, brush, amount, pos):
-        color = QColor(255, 255, 255)
-        if brush.style() == Qt.BrushStyle.SolidPattern:
-            color = brush.color()
-        image, top, k = self.stamp(piece.word.text.upper(), piece.heavy, color)
+        image, top, k = self.stamp(piece.word.text.upper(), piece.heavy, brush)
         rng = random.Random(piece.seed ^ int(pos * 24))
         edges = sorted(rng.uniform(0.08, 0.92) for _ in range(4))
         edges = [0.0, *edges, 1.0]

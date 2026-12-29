@@ -1420,6 +1420,16 @@ class Panel(QWidget):
             models.addWidget(c)
             self.model_cards[key] = c
         self.edit_models_card.lay.addLayout(models)
+        self.opt = {}
+        self.opt["block_album"] = widgets.Toggle()
+        self.block_album_row = self.edit_models_card.add_row(
+            i18n.tr("Couleurs de l'album"),
+            self.opt["block_album"],
+            i18n.tr(
+                "Les mots en gras prennent les couleurs de la pochette. "
+                "Désactivé, tout reste blanc."
+            ),
+        )
 
         place = Card(i18n.tr("Placement et taille"))
         self.position = widgets.Segmented(translated(settings.POSITIONS))
@@ -1464,7 +1474,6 @@ class Panel(QWidget):
         self.refresh_screens()
 
         extra = Card(i18n.tr("Moments forts"))
-        self.opt = {}
         self.title_drop = widgets.Segmented(translated(settings.TITLE_DROP))
         self.title_drop.changed.connect(lambda k: self.set("title_drop", k))
         extra.add_row(
@@ -2232,6 +2241,7 @@ class Panel(QWidget):
             model = self.model_active()
             self.model_cards[cfg["edit_model"]].setChecked(True)
             self.edit_models_card.setVisible(cfg["mode"] == "edit")
+            self.block_album_row.setVisible(cfg["edit_model"] == "block")
             self.lyrics_source.set_value(cfg.get("lyrics_source", "auto"))
             column = cfg["mode"] in ("classic", "typewriter")
             placed = column or model
