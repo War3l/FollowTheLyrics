@@ -625,6 +625,8 @@ class App:
             o.apply_geometry()
         elif key in (
             "mode",
+            "edit_model",
+            "edit_side",
             "position",
             "font",
             "translation",

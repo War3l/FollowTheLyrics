@@ -65,6 +65,20 @@ MODES = {
         "Les lettres s'écrivent au fil du chant.",
     ),
 }
+EDIT_MODELS = {
+    "original": (
+        "Original",
+        "Chaque ligne surgit à un endroit différent, dans ta police.",
+    ),
+    "block": (
+        "Bloc",
+        "Les mots s'empilent en bloc, de plus en plus gros.",
+    ),
+    "paper": (
+        "Papier découpé",
+        "Des mots écrits à la main, collés un par un.",
+    ),
+}
 POSITIONS = {"left": "Gauche", "center": "Centre", "right": "Droite"}
 COLORS = {"album": "Couleurs de l'album", "white": "Blanc lumineux"}
 STYLES = {"kinetic": "Cinétique", "karaoke": "Karaoké", "simple": "Simple"}
@@ -144,6 +158,8 @@ RECOMMENDED_FONTS = [
 
 DEFAULTS: dict[str, Any] = {
     "mode": "edit",
+    "edit_model": "original",
+    "edit_side": "right",
     "position": "left",
     "color": "album",
     "font": "Segoe UI Variable Display",
@@ -193,6 +209,8 @@ def load_config():
             cfg[key] = []
     for key, allowed in (
         ("mode", MODES),
+        ("edit_model", EDIT_MODELS),
+        ("edit_side", POSITIONS),
         ("position", POSITIONS),
         ("color", COLORS),
         ("style", STYLES),

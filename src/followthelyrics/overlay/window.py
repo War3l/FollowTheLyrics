@@ -36,6 +36,7 @@ from followthelyrics.lyrics import parsing
 from followthelyrics.overlay import animation
 from followthelyrics.overlay import clock as playback_clock
 from followthelyrics.overlay import colors
+from followthelyrics.overlay import edit_models
 from followthelyrics.overlay import effects
 from followthelyrics.overlay import screens
 
@@ -121,6 +122,7 @@ class Overlay(QWidget):
         self._card_fonts = None
         self._card_rect = None
         self._scratch = None
+        self._models: dict[str, edit_models.EditModel] = {}
         self.windowing = windowing
         self.addon_manager = None
         self.screen_areas = []
@@ -539,6 +541,17 @@ class Overlay(QWidget):
     def column_mode(self):
         return self.cfg.get("mode") in ("classic", "typewriter")
 
+    def edit_model(self):
+        if self.cfg.get("mode") != "edit":
+            return None
+        key = self.cfg.get("edit_model", "original")
+        kind = edit_models.MODELS.get(key)
+        if kind is None:
+            return None
+        if key not in self._models:
+            self._models[key] = kind(self)
+        return self._models[key]
+
     def stacked(self):
         return self.cfg.get("mode") == "edit" and self.cfg.get("stack", True)
 
@@ -578,6 +591,9 @@ class Overlay(QWidget):
     def place_line(self, line, avoid):
         if self.column_mode():
             return self.column_place(line)
+        model = self.edit_model()
+        if model is not None:
+            return self.model_place(line, model)
         width, height = self.width(), self.height()
         s = self.cfg["scale"]
         rng = self.rng
@@ -680,6 +696,98 @@ class Overlay(QWidget):
             tilt={"left": 1, "right": -1}.get(align, 0) * rng.uniform(26, 34),
         )
 
+    def model_place(self, line, model):
+        width, height = self.width(), self.height()
+        side = self.cfg.get("edit_side", "right")
+        sides = [side, *(k for k in ("right", "left", "center") if k != side)]
+        middles = {"left": 0.245, "center": 0.5, "right": 0.755}
+        full_w, full_h = model.box()
+        card = self.card_rect() if self.card_visible() else None
+        best = None
+        for shrink in (1.0, 0.8, 0.62):
+            w, h = full_w * shrink, full_h * shrink
+            for name in sides:
+                half = w / 2 / width + 0.015
+                x = min(max(middles[name], half), 1 - half)
+                for y in (0.46, 0.4, 0.34, 0.28, 0.54, 0.62):
+                    if (y - 0.01) * height < h / 2:
+                        continue
+                    r = QRectF(x * width - w / 2, y * height - h / 2, w, h)
+                    score = sum(
+                        effects.area(r.intersected(z)) for z in self.zones
+                    )
+                    if card is not None:
+                        score += effects.area(r.intersected(card)) * 0.2
+                    if best is None or score < best[0]:
+                        best = (score, r)
+                    if score == 0:
+                        break
+                if best is not None and best[0] == 0:
+                    break
+            if best is not None and best[0] == 0:
+                break
+        rect = (
+            best[1]
+            if best is not None
+            else QRectF((width - full_w) / 2, 0, full_w, full_h)
+        )
+        idx = next(i for i, one in enumerate(self.lines) if one is line)
+        return SimpleNamespace(
+            rect=rect,
+            ax=rect.center().x(),
+            cy=rect.center().y(),
+            align="center",
+            mul=1.0,
+            maxw=rect.width(),
+            rot=0,
+            enter="model",
+            dir=(0, 0),
+            chorus=line.chorus,
+            plan=(
+                model.plan(idx, (rect.width(), rect.height()))
+                if line.text
+                else None
+            ),
+        )
+
+    def draw_model(self, p, model, now, pos):
+        shown = [(e, now - t) for e, t in self.exiting]
+        if self.cur:
+            shown.append((self.cur, -99.0))
+        for e, since in shown:
+            place = e["place"]
+            if place.plan is None:
+                if since < 0:
+                    k = animation.clamp((now - e["since"]) / 0.45)
+                    self.draw_entry(p, e, k, 1.0, 0, 0, "current", pos)
+                continue
+            p.save()
+            p.setOpacity(animation.clamp(self.alpha))
+            model.draw(
+                p,
+                place.plan,
+                place.rect.center(),
+                pos,
+                max(since, pos - place.plan.leave),
+            )
+            line = self.lines[e["idx"]]
+            if since < 0 and self.show_translation(line):
+                self.draw_model_translation(p, line, place, pos)
+            p.restore()
+
+    def draw_model_translation(self, p, line, place, pos):
+        font, fm, texts = self.translation_rows(line, place.rect.width())
+        fade = animation.clamp((pos - line.time) / 0.3) * animation.clamp(
+            1 - (pos - place.plan.leave) / 0.2
+        )
+        p.setOpacity(p.opacity() * fade)
+        for i, text in enumerate(texts):
+            x = place.ax - fm.horizontalAdvance(text) / 2
+            y = place.rect.bottom() + fm.height() * (1.1 * i + 1.2)
+            self.draw_text_fx(
+                p, text, font, x, y, QBrush(QColor(255, 255, 255, 215)), glow=0
+            )
+
     def column_band(self):
         if self._band is not None:
             return self._band
@@ -734,8 +842,13 @@ class Overlay(QWidget):
         if self.prev:
             self.exiting.append((self.prev, now))
         self.prev = None
+        model = self.edit_model()
         if old:
-            if self.lines[old["idx"]].text and idx > old["idx"]:
+            if (
+                model is None
+                and self.lines[old["idx"]].text
+                and idx > old["idx"]
+            ):
                 self.prev = dict(old, prev_since=now)
             else:
                 self.exiting.append((old, now))
@@ -751,7 +864,8 @@ class Overlay(QWidget):
             "place": place,
             "since": now,
         }
-        self.maybe_flash(idx)
+        if model is None:
+            self.maybe_flash(idx)
 
     def overlaps(self, place, avoid):
         return not self.column_mode() and any(
@@ -873,6 +987,10 @@ class Overlay(QWidget):
         if self.state != "ok" or not self.lines:
             return False
         typewriter = self.cfg.get("mode") == "typewriter"
+        model = self.edit_model()
+        if model is not None and self.cur is not None:
+            plan = self.cur["place"].plan
+            return plan is None or not model.gone(plan, pos)
         for e in (self.cur, self.prev):
             if not e:
                 continue
@@ -911,7 +1029,9 @@ class Overlay(QWidget):
             idx = self.line_to_show(self.position())
             if self.cur is None or idx != self.cur["idx"]:
                 self.advance(idx, now)
-        self.exiting = [(e, t) for e, t in self.exiting if now - t < 0.45]
+        model = self.edit_model()
+        stay = max(0.45, model.exit_time) if model is not None else 0.45
+        self.exiting = [(e, t) for e, t in self.exiting if now - t < stay]
         pos_now = self.position()
         if self.flash and (
             pos_now > self.flash["end"] or pos_now < self.flash["start"] - 6
@@ -1058,8 +1178,11 @@ class Overlay(QWidget):
             self.draw_zones(p)
 
         if self.state == "ok" and self.lines and self.lyrics_gate:
+            model = self.edit_model()
             if self.column_mode():
                 self.draw_column(p, now, pos)
+            elif model is not None:
+                self.draw_model(p, model, now, pos)
             else:
                 for e, t in self.exiting:
                     k = animation.clamp((now - t) / 0.4)

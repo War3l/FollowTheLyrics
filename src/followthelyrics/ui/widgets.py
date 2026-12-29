@@ -1239,7 +1239,62 @@ class ModeCard(Hover, QAbstractButton):
             bar(12, 33 - slide, w * 0.52 * min(1.0, t / 0.8), acc, 7)
             bar(12, 48 - slide, w * 0.40, alpha(dim, 34), 5)
             bar(12, 63 - slide, w * 0.30, alpha(dim, 34 * slide / 15), 5)
-        elif self.key == "edit":
+        elif self.key == "block":
+            rows = (
+                (0.0, 0.34, 6, 14),
+                (0.0, 0.52, 11, 24),
+                (0.0, 0.44, 15, 41),
+                (0.0, 0.62, 20, 62),
+            )
+            local = now % 2.6
+            left = max(0.0, 1 - max(0.0, local - 2.3) / 0.2)
+            for i, (x, length, high, y) in enumerate(rows):
+                k = min(1.0, max(0.0, local - 0.15 - i * 0.38) / 0.16)
+                if k <= 0:
+                    continue
+                grow = 1 + 0.25 * (1 - k) ** 2
+                shift = 0 if left == 1 else (8 if i % 2 else -8) * (1 - left)
+                p.setBrush(alpha(QColor("white"), 235 * k * left))
+                wide = w * length * grow
+                p.drawRect(
+                    QRectF(
+                        scr.left() + w * 0.2 + x + shift,
+                        scr.top() + y,
+                        wide,
+                        high * grow,
+                    )
+                )
+        elif self.key == "paper":
+            scraps = (
+                (0.36, 20, 0.2, -7),
+                (0.6, 34, 0.26, 6),
+                (0.32, 52, 0.3, 4),
+                (0.62, 66, 0.2, -9),
+                (0.44, 80, 0.26, 3),
+            )
+            local = now % 3.0
+            for i, (x, y, length, rot) in enumerate(scraps):
+                k = min(1.0, max(0.0, local - 0.1 - i * 0.36) / 0.34)
+                if k <= 0:
+                    continue
+                e = 1 - (1 - k) ** 3
+                out = min(1.0, max(0.0, local - 2.45 - i * 0.05) / 0.3)
+                p.save()
+                p.translate(
+                    scr.left() + w * x,
+                    scr.top() + y + 6 * (1 - e) + 16 * out * out,
+                )
+                p.rotate(rot + 30 * (1 - e) + 40 * out * out)
+                p.scale(1.2 - 0.2 * e, 1.2 - 0.2 * e)
+                wide = w * length
+                p.setBrush(alpha(QColor("#f4f0e9"), 245 * e * (1 - out)))
+                p.drawRoundedRect(QRectF(-wide / 2, -7, wide, 14), 3, 3)
+                p.setBrush(alpha(QColor("#1a191c"), 230 * e * (1 - out)))
+                p.drawRoundedRect(
+                    QRectF(-wide / 2 + 5, -1.5, wide - 10, 3), 1.5, 1.5
+                )
+                p.restore()
+        elif self.key in ("edit", "original"):
             slots = (
                 (12, 22, 0.36, -5),
                 (w * 0.52, 34, 0.38, 4),

@@ -1149,7 +1149,7 @@ class Panel(QWidget):
         if page == "home" and self.eq.playing and self.eq.isVisible():
             self.eq.update()
         elif page == "display":
-            for c in self.mode_cards.values():
+            for c in (*self.mode_cards.values(), *self.model_cards.values()):
                 if c.alive():
                     c.update()
 
@@ -1402,13 +1402,34 @@ class Panel(QWidget):
             self.mode_cards[key] = c
         modes.lay.addLayout(cards)
 
+        self.edit_models_card = Card(
+            i18n.tr("Modèle du mode Edit"),
+            i18n.tr(
+                "Bloc et Papier découpé ont leur propre police, leurs couleurs "
+                "et leur animation."
+            ),
+        )
+        models = QHBoxLayout()
+        models.setSpacing(12)
+        self.model_group = QButtonGroup(self)
+        self.model_cards = {}
+        for key, (raw_title, raw_desc) in settings.EDIT_MODELS.items():
+            c = widgets.ModeCard(key, i18n.tr(raw_title), i18n.tr(raw_desc))
+            self.model_group.addButton(c)
+            c.clicked.connect(lambda _=False, k=key: self.set("edit_model", k))
+            models.addWidget(c)
+            self.model_cards[key] = c
+        self.edit_models_card.lay.addLayout(models)
+
         place = Card(i18n.tr("Placement et taille"))
         self.position = widgets.Segmented(translated(settings.POSITIONS))
-        self.position.changed.connect(lambda k: self.set("position", k))
+        self.position.changed.connect(
+            lambda k: self.set(self.position_key(), k)
+        )
         self.position_row = place.add_row(
             i18n.tr("Position"),
             self.position,
-            i18n.tr("En haut de l'écran : à gauche, au centre ou à droite."),
+            i18n.tr("À gauche, au centre ou à droite de l'écran."),
         )
         self.size_slider = QSlider(Qt.Orientation.Horizontal)
         self.size_slider.setRange(70, 160)
@@ -1507,7 +1528,7 @@ class Panel(QWidget):
         self.ui_slots.register("display.placement", place)
         self.ui_slots.register("display.highlights", extra)
         self.ui_slots.register("display.now_playing", home)
-        return [modes, place, extra, home]
+        return [modes, self.edit_models_card, place, extra, home]
 
     def build_style(self):
         self.preview = FontPreview(self.app)
@@ -2194,17 +2215,30 @@ class Panel(QWidget):
         if key == "glass":
             self.update()
 
+    def model_active(self):
+        cfg = self.app.cfg
+        return cfg["mode"] == "edit" and cfg["edit_model"] != "original"
+
+    def position_key(self):
+        return "edit_side" if self.model_active() else "position"
+
     def sync_from_cfg(self):
         cfg = self.app.cfg
         self._building = True
         try:
             self.mode_cards[cfg["mode"]].setChecked(True)
             self.quick_mode.set_value(cfg["mode"])
-            self.position.set_value(cfg["position"])
+            self.position.set_value(cfg[self.position_key()])
+            model = self.model_active()
+            self.model_cards[cfg["edit_model"]].setChecked(True)
+            self.edit_models_card.setVisible(cfg["mode"] == "edit")
             self.lyrics_source.set_value(cfg.get("lyrics_source", "auto"))
             column = cfg["mode"] in ("classic", "typewriter")
-            self.position.setEnabled(column)
-            self.position_row.setEnabled(column)
+            placed = column or model
+            self.position.setEnabled(placed)
+            self.position_row.setEnabled(placed)
+            self.stack_row.setEnabled(not model)
+            self.tilt_row.setEnabled(not model or cfg["edit_model"] == "block")
             color_key = cfg["color"]
             for choice in self.app.addons.inline_color_choices():
                 if choice["active"]:
@@ -2240,8 +2274,9 @@ class Panel(QWidget):
                 cfg.get("home_progress_style", "smooth"),
                 cfg.get("home_progress_time", "elapsed"),
             )
-            self.style_row.setEnabled(cfg["mode"] != "typewriter")
-            self.style_picker.setEnabled(cfg["mode"] != "typewriter")
+            styled = cfg["mode"] != "typewriter" and not model
+            self.style_row.setEnabled(styled)
+            self.style_picker.setEnabled(styled)
             self.size_slider.setValue(round(cfg["scale"] * 100))
             self.size_lbl.setText(f"{self.size_slider.value()} %")
             if self.screen_pick is not None and hasattr(
@@ -2271,6 +2306,8 @@ class Panel(QWidget):
         self.tile_display.set_value(
             f"{mode} · {i18n.tr(settings.POSITIONS[cfg['position']])}"
             if column
+            else f"{mode} · {i18n.tr(settings.EDIT_MODELS[cfg['edit_model']][0])}"
+            if model
             else mode
         )
         self.tile_style.set_value(
