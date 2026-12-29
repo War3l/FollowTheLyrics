@@ -56,6 +56,7 @@ place (same file, same shortcuts, same settings) and restarts the app.
 - **Display mode**:
   - **Classic**: lines scroll at the top left, centre or right.
   - **Edit**: each line pops up at a different spot in the upper half.
+    Choose its template: **Original**, **Block** (words stack up in a block, white or in the album colours) or **Paper cutout** (handwritten words on torn paper). Block and Paper cutout sit on the left, centre or right.
   - **Typewriter**: letters are typed as they are sung, with a cursor.
 - **Look**: album colours or bright white, animation (kinetic, karaoke, simple), size, font (search + preview).
 - **Options**: French translation, pulse on the beat, cover card, particles, demo mode, start with Windows (quietly, near the clock).
