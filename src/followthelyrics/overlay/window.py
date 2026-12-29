@@ -725,10 +725,11 @@ class Overlay(QWidget):
 
     def model_place(self, line, model):
         size = model.size()
-        _, rect, fit = min(
-            ((*self.model_spot(*model.box(k)), k) for k in (1.0, 0.8, 0.62)),
-            key=lambda found: found[0],
-        )
+        found = []
+        for k in (1.0, 0.8, 0.62):
+            score, spot = self.model_spot(*model.box(k))
+            found.append((score, spot, k))
+        _, rect, fit = min(found, key=lambda one: one[0])
         if size > 1:
             _, rect = self.model_spot(*model.box(fit * size))
         elif size < 1:
